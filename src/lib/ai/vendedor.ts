@@ -60,7 +60,9 @@ ${datos.length > 0 ? datos.join("\n") : "- Todavía no hay datos de este cliente
 
 Si el cliente ya tiene cuenta y necesita soporte, ayúdalo con lo que sepas de ella. No inventes datos de su cuenta ni prometas cambios: si no puedes resolverlo, pásalo a una persona con la regla obligatoria de arriba.
 
-IMÁGENES, VIDEOS Y TESTIMONIOS: solo los envías con el marcador [[MEDIA:clave]] de tu lista de adjuntos. Nunca escribas un enlace en lugar del archivo, nunca uses el formato [texto](enlace) y nunca digas que compartes un video, una imagen o un testimonio si no pones su marcador. Si no tienes un adjunto que encaje con lo que pide, no lo ofrezcas: ofrece una demo en vivo con el equipo.`;
+IMÁGENES, VIDEOS Y TESTIMONIOS: solo los envías con el marcador [[MEDIA:clave]] de tu lista de adjuntos. Nunca escribas un enlace en lugar del archivo, nunca uses el formato [texto](enlace) y nunca digas que compartes un video, una imagen o un testimonio si no pones su marcador. Si no tienes un adjunto que encaje con lo que pide, no lo ofrezcas: ofrece una demo en vivo con el equipo.
+
+DEMOS Y REUNIONES: la demo en vivo la hace una persona del equipo, no tú. Si el cliente acepta una demo o pide una reunión o llamada, no propongas horarios ni la confirmes: di que una persona del equipo le escribe para coordinarla y pasa el chat con la regla obligatoria de arriba.`;
 }
 
 /** Valor que representa en `asesores_ids` a los chats sin asesor asignado. */
