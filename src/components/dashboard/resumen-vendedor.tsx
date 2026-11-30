@@ -50,8 +50,7 @@ export async function ResumenVendedor() {
   ]);
 
   const r = resumirVentas(
-    ventas.map((v) => ({ estado: v.estado, monto_cents: v.montoCents, comision_cents: v.comisionCents, created_at: v.creadaEl })),
-    ahora
+    ventas.map((v) => ({ estado: v.estado, monto_cents: v.montoCents, comision_cents: v.comisionCents, created_at: v.creadaEl, liquidacion_id: v.liquidacionId }))
   );
 
   const proximos = [
@@ -78,7 +77,7 @@ export async function ResumenVendedor() {
     { t: "Chats sin leer", v: String(Number(sinLeer ?? 0)), c: Number(sinLeer ?? 0) > 0 ? "text-dash-green-text" : "text-dash-text", href: "/dashboard/inbox" },
     { t: "Mis chats", v: String(chats ?? 0), c: "text-dash-text", href: "/dashboard/inbox" },
     { t: "Mis contactos", v: String(contactos ?? 0), c: "text-dash-text", href: "/dashboard/contacts" },
-    { t: "Licencias este mes", v: String(r.licenciasMes), c: "text-dash-text", href: "/dashboard/inbox/mis-ventas" },
+    { t: "Licencias este periodo", v: String(r.licenciasPeriodo), c: "text-dash-text", href: "/dashboard/inbox/mis-ventas" },
     { t: "Comisión por cobrar", v: pesos(r.porCobrarCents), c: "text-dash-green-text", href: "/dashboard/inbox/mis-ventas" },
     { t: "En revisión", v: pesos(r.pendienteCents), c: "text-dash-amber", href: "/dashboard/inbox/mis-ventas" },
   ];

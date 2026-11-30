@@ -144,3 +144,20 @@ export async function cambiarEstadoVenta(ventaId: string, hacia: EstadoVenta, no
   revalidatePath("/admin/vendedores");
   return { success: true as const };
 }
+
+/**
+ * Cierre de mes (0193): paga lo aprobado de todos los vendedores, guarda el
+ * cierre con lo que vendio y gano cada uno, y el periodo arranca en cero. Lo
+ * que sigue "por aprobar" pasa al periodo siguiente.
+ */
+export async function liquidarVendedores(nota: string) {
+  const supabase = await createClient();
+  if (!(await isPlatformAdmin(supabase))) return { error: "No autorizado." };
+  const { data, error } = await supabase.rpc("liquidar_vendedores", { p_nota: nota.trim().slice(0, 200) || null });
+  if (error) return { error: "No se pudo liquidar. Intenta de nuevo." };
+  if (!data) return { error: "No hay comisiones aprobadas para liquidar en este periodo." };
+  revalidatePath("/admin/vendedores");
+  revalidatePath("/dashboard/inbox/mis-ventas");
+  revalidatePath("/dashboard");
+  return { success: true as const, liquidacionId: data as string };
+}

@@ -28,30 +28,31 @@ describe("porcentajeValido", () => {
 });
 
 describe("resumirVentas", () => {
-  const ahora = new Date("2026-10-28T15:00:00Z");
-  const v = (estado: "pendiente" | "aprobada" | "pagada" | "anulada", created_at: string, monto = 12_000_000, comision = 2_400_000) => ({
-    estado,
-    created_at,
-    monto_cents: monto,
-    comision_cents: comision,
-  });
+  const v = (
+    estado: "pendiente" | "aprobada" | "pagada" | "anulada",
+    liquidacion_id: string | null = null,
+    monto = 12_000_000,
+    comision = 2_400_000
+  ) => ({ estado, created_at: "2026-11-20T15:00:00Z", monto_cents: monto, comision_cents: comision, liquidacion_id });
+
   it("separa pendiente, por cobrar y pagada; las anuladas no cuentan", () => {
-    const r = resumirVentas(
-      [v("pendiente", "2026-10-27T15:00:00Z"), v("aprobada", "2026-10-05T15:00:00Z"), v("pagada", "2026-09-10T15:00:00Z"), v("anulada", "2026-10-20T15:00:00Z")],
-      ahora
-    );
+    const r = resumirVentas([v("pendiente"), v("aprobada"), v("pagada", "cierre-1"), v("anulada")]);
     expect(r.licenciasTotal).toBe(3);
-    expect(r.licenciasMes).toBe(2);
     expect(r.vendidoCents).toBe(36_000_000);
     expect(r.pendienteCents).toBe(2_400_000);
     expect(r.porCobrarCents).toBe(2_400_000);
     expect(r.pagadaCents).toBe(2_400_000);
     expect(r.ganadaCents).toBe(4_800_000);
   });
-  it("el mes es el de Colombia", () => {
-    // 1 de nov 2026 a las 2 a. m. UTC todavia es 31 de octubre en Bogota.
-    const r = resumirVentas([v("pendiente", "2026-11-01T02:00:00Z")], new Date("2026-10-31T20:00:00Z"));
-    expect(r.licenciasMes).toBe(1);
+
+  it("el periodo actual son las ventas sin cierre (despues de Liquidar arranca en cero)", () => {
+    const r = resumirVentas([v("pendiente"), v("aprobada"), v("pagada", "cierre-1"), v("pagada", "cierre-1")]);
+    expect(r.licenciasPeriodo).toBe(2);
+    expect(r.vendidoPeriodoCents).toBe(24_000_000);
+    expect(r.ganadaPeriodoCents).toBe(2_400_000);
+    const recienCerrado = resumirVentas([v("pagada", "cierre-2"), v("pagada", "cierre-2")]);
+    expect(recienCerrado.licenciasPeriodo).toBe(0);
+    expect(recienCerrado.vendidoPeriodoCents).toBe(0);
   });
 });
 

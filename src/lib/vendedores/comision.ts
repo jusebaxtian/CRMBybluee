@@ -15,10 +15,21 @@ export function porcentajeValido(valor: unknown): number | null {
   return Math.round(n * 100) / 100;
 }
 
-export type VentaResumible = { estado: EstadoVenta; monto_cents: number; comision_cents: number; created_at: string };
+export type VentaResumible = {
+  estado: EstadoVenta;
+  monto_cents: number;
+  comision_cents: number;
+  created_at: string;
+  /** Cierre ("Liquidar", 0193) en el que se pago. Sin cierre = periodo actual. */
+  liquidacion_id?: string | null;
+};
 
 export type ResumenVendedor = {
-  licenciasMes: number;
+  /** Periodo actual: lo que va desde el ultimo cierre (ventas sin liquidar). */
+  licenciasPeriodo: number;
+  vendidoPeriodoCents: number;
+  /** Comision del periodo ya aprobada (lo que se pagara en el proximo cierre). */
+  ganadaPeriodoCents: number;
   licenciasTotal: number;
   vendidoCents: number;
   /** Aprobadas y pagadas: lo que ya se gano. */
@@ -31,13 +42,15 @@ export type ResumenVendedor = {
 };
 
 /**
- * Tarjetas del panel del vendedor. Las anuladas no cuentan para nada. "Este mes"
- * es el mes calendario en hora de Colombia.
+ * Tarjetas del panel del vendedor. Las anuladas no cuentan para nada. El
+ * "periodo" ya no es el mes calendario (30 nov 2026): va desde el ultimo cierre
+ * que hizo el administrador con "Liquidar" (ventas sin liquidacion_id).
  */
-export function resumirVentas(ventas: VentaResumible[], ahora: Date): ResumenVendedor {
-  const mes = ahora.toLocaleDateString("en-CA", { timeZone: "America/Bogota" }).slice(0, 7);
+export function resumirVentas(ventas: VentaResumible[]): ResumenVendedor {
   const r: ResumenVendedor = {
-    licenciasMes: 0,
+    licenciasPeriodo: 0,
+    vendidoPeriodoCents: 0,
+    ganadaPeriodoCents: 0,
     licenciasTotal: 0,
     vendidoCents: 0,
     ganadaCents: 0,
@@ -48,8 +61,12 @@ export function resumirVentas(ventas: VentaResumible[], ahora: Date): ResumenVen
   for (const v of ventas) {
     if (v.estado === "anulada") continue;
     r.licenciasTotal++;
-    if (new Date(v.created_at).toLocaleDateString("en-CA", { timeZone: "America/Bogota" }).slice(0, 7) === mes) r.licenciasMes++;
     r.vendidoCents += Number(v.monto_cents);
+    if (!v.liquidacion_id) {
+      r.licenciasPeriodo++;
+      r.vendidoPeriodoCents += Number(v.monto_cents);
+      if (v.estado === "aprobada" || v.estado === "pagada") r.ganadaPeriodoCents += Number(v.comision_cents);
+    }
     if (v.estado === "pendiente") r.pendienteCents += Number(v.comision_cents);
     if (v.estado === "aprobada") {
       r.porCobrarCents += Number(v.comision_cents);

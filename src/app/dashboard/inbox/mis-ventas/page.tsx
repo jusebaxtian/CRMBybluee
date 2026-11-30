@@ -34,15 +34,32 @@ export default async function MisVentasPage() {
 
   const ventas = await cargarVentas(admin, { soloDe: user.id });
   const r = resumirVentas(
-    ventas.map((v) => ({ estado: v.estado, monto_cents: v.montoCents, comision_cents: v.comisionCents, created_at: v.creadaEl })),
-    new Date()
+    ventas.map((v) => ({ estado: v.estado, monto_cents: v.montoCents, comision_cents: v.comisionCents, created_at: v.creadaEl, liquidacion_id: v.liquidacionId }))
   );
 
+  // Mis cierres (0193): lo que el administrador ya me liquido, mes a mes.
+  const { data: misCierres } = await admin
+    .from("liquidacion_vendedores")
+    .select("licencias, vendido_cents, comision_cents, liquidaciones(cerrada_el, desde)")
+    .eq("vendedor_id", user.id);
+  const cierres = (misCierres ?? [])
+    .map((c) => {
+      const l = (Array.isArray(c.liquidaciones) ? c.liquidaciones[0] : c.liquidaciones) as { cerrada_el: string; desde: string | null } | null;
+      return {
+        cerrada: l?.cerrada_el ?? "",
+        desde: l?.desde ?? null,
+        licencias: Number(c.licencias),
+        vendido: Number(c.vendido_cents),
+        comision: Number(c.comision_cents),
+      };
+    })
+    .sort((a, b) => b.cerrada.localeCompare(a.cerrada));
+  const ultimoCierre = cierres[0]?.cerrada ?? null;
+
   const tarjetas = [
-    { t: "Licencias este mes", v: String(r.licenciasMes), c: "text-foreground" },
-    { t: "Licencias en total", v: String(r.licenciasTotal), c: "text-foreground" },
-    { t: "Total vendido", v: pesos(r.vendidoCents), c: "text-foreground" },
-    { t: "Comisión ganada", v: pesos(r.ganadaCents), c: "text-success" },
+    { t: "Licencias este periodo", v: String(r.licenciasPeriodo), c: "text-foreground" },
+    { t: "Vendido este periodo", v: pesos(r.vendidoPeriodoCents), c: "text-foreground" },
+    { t: "Comisión del periodo (aprobada)", v: pesos(r.ganadaPeriodoCents), c: "text-success" },
     { t: "Por cobrar (ya aprobada)", v: pesos(r.porCobrarCents), c: "text-primary" },
     { t: "En revisión del administrador", v: pesos(r.pendienteCents), c: "text-warning" },
   ];
@@ -58,7 +75,11 @@ export default async function MisVentasPage() {
         queda «en revisión»; cuando el administrador confirma que el pago entró pasa a «por cobrar», y cuando te paga, a «pagada».
       </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <p className="mt-4 text-xs text-muted">
+        Periodo actual {ultimoCierre ? `desde el cierre del ${fecha(ultimoCierre)}` : "desde tu primera venta"}. Cuando el
+        administrador liquida el mes, te paga lo aprobado y el conteo vuelve a cero.
+      </p>
+      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-3">
         {tarjetas.map((k) => (
           <div key={k.t} className="rounded-xl border border-border bg-surface p-4">
             <p className="text-xs text-muted">{k.t}</p>
@@ -66,6 +87,37 @@ export default async function MisVentasPage() {
           </div>
         ))}
       </div>
+
+      {cierres.length > 0 && (
+        <>
+          <p className="mb-2 mt-6 text-sm font-medium text-foreground">Mis cierres</p>
+          <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+            <table className="w-full min-w-[520px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-muted">
+                  <th className="px-4 py-3 font-medium">Periodo</th>
+                  <th className="px-4 py-3 font-medium">Licencias</th>
+                  <th className="px-4 py-3 font-medium">Vendido</th>
+                  <th className="px-4 py-3 font-medium">Comisión pagada</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cierres.map((c) => (
+                  <tr key={c.cerrada} className="border-b border-border last:border-b-0">
+                    <td className="px-4 py-3 text-foreground">
+                      {c.desde ? `${fecha(c.desde)} – ` : "Hasta "}
+                      {fecha(c.cerrada)}
+                    </td>
+                    <td className="px-4 py-3 text-foreground">{c.licencias}</td>
+                    <td className="px-4 py-3 text-foreground">{pesos(c.vendido)}</td>
+                    <td className="px-4 py-3 font-semibold text-success">{pesos(c.comision)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       <p className="mb-2 mt-6 text-sm font-medium text-foreground">Mis clientes</p>
       <div className="overflow-x-auto rounded-xl border border-border bg-surface">

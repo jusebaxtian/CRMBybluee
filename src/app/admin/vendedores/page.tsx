@@ -5,7 +5,7 @@ import { isPlatformAdmin } from "@/lib/admin";
 import { cargarVentas } from "@/lib/vendedores/datos";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { ETIQUETA_ESTADO, resumirVentas } from "@/lib/vendedores/comision";
-import { AccionesVenta, ConvertirAsesor, EditarVendedor, FormNuevoVendedor } from "@/components/admin/vendedores";
+import { AccionesVenta, ConvertirAsesor, EditarVendedor, FormNuevoVendedor, LiquidarMes } from "@/components/admin/vendedores";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +21,8 @@ const ESTILO_ESTADO: Record<string, string> = {
   anulada: "bg-border text-muted",
 };
 
-export default async function VendedoresPage({ searchParams }: { searchParams: Promise<{ venta?: string }> }) {
-  const { venta: ventaResaltada } = await searchParams;
+export default async function VendedoresPage({ searchParams }: { searchParams: Promise<{ venta?: string; cierre?: string }> }) {
+  const { venta: ventaResaltada, cierre: cierreElegido } = await searchParams;
   const supabase = await createClient();
   if (!(await isPlatformAdmin(supabase))) return null;
   const {
@@ -30,11 +30,22 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
   } = await supabase.auth.getUser();
   const admin = createAdminClient();
 
-  const [{ data: vendedores }, ventas, { data: espacio }] = await Promise.all([
+  const [{ data: vendedores }, ventas, { data: espacio }, { data: liquidaciones }, { data: liqVendedores }] = await Promise.all([
     admin.from("vendedores").select("user_id, workspace_id, comision_pct, activo, created_at").order("created_at"),
-    cargarVentas(admin),
+    cargarVentas(admin, { limite: 2000 }),
     admin.from("workspace_members").select("workspace_id").eq("user_id", user?.id ?? "").eq("role", "owner").limit(1).maybeSingle(),
+    // Cierres de mes ("Liquidar", 0193).
+    admin.from("liquidaciones").select("id, cerrada_el, desde, nota, licencias, vendido_cents, comision_cents").order("cerrada_el", { ascending: false }),
+    admin.from("liquidacion_vendedores").select("liquidacion_id, vendedor_id, licencias, vendido_cents, comision_cents"),
   ]);
+  const ultimoCierre = (liquidaciones ?? [])[0]?.cerrada_el as string | undefined;
+  const aResumible = (x: (typeof ventas)[number]) => ({
+    estado: x.estado,
+    monto_cents: x.montoCents,
+    comision_cents: x.comisionCents,
+    created_at: x.creadaEl,
+    liquidacion_id: x.liquidacionId,
+  });
 
   // Firmar los comprobantes (bucket privado) para verlos antes de aprobar.
   const firmados = new Map<string, string>();
@@ -72,19 +83,23 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
         correo: u.user?.email ?? "",
         pct: Number(v.comision_pct),
         activo: !!v.activo,
-        resumen: resumirVentas(
-          suyas.map((x) => ({ estado: x.estado, monto_cents: x.montoCents, comision_cents: x.comisionCents, created_at: x.creadaEl })),
-          new Date()
-        ),
+        resumen: resumirVentas(suyas.map(aResumible)),
+        // Lo que se le pagaria hoy al liquidar: sus aprobadas sin cierre.
+        aLiquidar: suyas.filter((x) => x.estado === "aprobada" && !x.liquidacionId),
       };
     })
   );
 
-  const total = resumirVentas(
-    ventas.map((x) => ({ estado: x.estado, monto_cents: x.montoCents, comision_cents: x.comisionCents, created_at: x.creadaEl })),
-    new Date()
-  );
+  const total = resumirVentas(ventas.map(aResumible));
   const porAprobar = ventas.filter((v) => v.estado === "pendiente").length;
+
+  // Las ventas que se listan: las del cierre elegido o las del periodo actual.
+  const cierre = cierreElegido ? (liquidaciones ?? []).find((l) => l.id === cierreElegido) ?? null : null;
+  const ventasVisibles = cierre ? ventas.filter((v) => v.liquidacionId === cierre.id) : ventas.filter((v) => !v.liquidacionId);
+  const nombrePorId = new Map(filasVendedores.map((v) => [v.id, v.nombre]));
+  const porVendedorALiquidar = filasVendedores
+    .filter((v) => v.aLiquidar.length > 0)
+    .map((v) => ({ nombre: v.nombre, licencias: v.aLiquidar.length, cents: v.aLiquidar.reduce((s, x) => s + x.comisionCents, 0) }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -98,12 +113,27 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
         </p>
       </div>
 
+      <section className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-surface p-4">
+        <div>
+          <p className="text-sm font-medium text-foreground">Periodo actual</p>
+          <p className="text-xs text-muted">
+            {ultimoCierre ? `Desde el cierre del ${fecha(ultimoCierre)}.` : "Todavía no has liquidado ningún mes."} Al liquidar, lo aprobado se
+            marca como pagado, el cierre queda en el historial y el conteo vuelve a cero.
+          </p>
+        </div>
+        <LiquidarMes
+          porVendedor={porVendedorALiquidar}
+          totalCents={porVendedorALiquidar.reduce((s, v) => s + v.cents, 0)}
+          pendientes={ventas.filter((v) => v.estado === "pendiente" && !v.liquidacionId).length}
+        />
+      </section>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { t: "Por aprobar", v: `${porAprobar} · ${pesos(total.pendienteCents)}`, c: "text-warning" },
-          { t: "Aprobadas, por pagar a vendedores", v: pesos(total.porCobrarCents), c: "text-primary" },
-          { t: "Comisiones pagadas", v: pesos(total.pagadaCents), c: "text-success" },
-          { t: "Vendido por vendedores", v: pesos(total.vendidoCents), c: "text-foreground" },
+          { t: "Aprobadas, por pagar (se pagan al liquidar)", v: pesos(total.porCobrarCents), c: "text-primary" },
+          { t: "Vendido este periodo", v: `${total.licenciasPeriodo} · ${pesos(total.vendidoPeriodoCents)}`, c: "text-foreground" },
+          { t: "Comisiones pagadas (histórico)", v: pesos(total.pagadaCents), c: "text-success" },
         ].map((k) => (
           <div key={k.t} className="rounded-xl border border-border bg-surface p-4">
             <p className="text-xs text-muted">{k.t}</p>
@@ -129,11 +159,11 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
             <tr className="border-b border-border text-muted">
               <th className="px-4 py-3 font-medium">Vendedor</th>
               <th className="px-4 py-3 font-medium">Comisión</th>
-              <th className="px-4 py-3 font-medium">Licencias</th>
-              <th className="px-4 py-3 font-medium">Vendido</th>
+              <th className="px-4 py-3 font-medium">Licencias (periodo)</th>
+              <th className="px-4 py-3 font-medium">Vendido (periodo)</th>
               <th className="px-4 py-3 font-medium">Por aprobar</th>
               <th className="px-4 py-3 font-medium" title="Comisiones que ya aprobaste y aún no le pagas">Por pagar (aprobado)</th>
-              <th className="px-4 py-3 font-medium">Pagado</th>
+              <th className="px-4 py-3 font-medium">Pagado (histórico)</th>
             </tr>
           </thead>
           <tbody>
@@ -147,9 +177,9 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
                   <EditarVendedor userId={v.id} pct={v.pct} activo={v.activo} />
                 </td>
                 <td className="px-4 py-3 text-foreground">
-                  {v.resumen.licenciasTotal} <span className="text-xs text-muted">({v.resumen.licenciasMes} este mes)</span>
+                  {v.resumen.licenciasPeriodo} <span className="text-xs text-muted">({v.resumen.licenciasTotal} en total)</span>
                 </td>
-                <td className="px-4 py-3 text-foreground">{pesos(v.resumen.vendidoCents)}</td>
+                <td className="px-4 py-3 text-foreground">{pesos(v.resumen.vendidoPeriodoCents)}</td>
                 <td className="px-4 py-3 text-warning">{pesos(v.resumen.pendienteCents)}</td>
                 <td className="px-4 py-3 font-semibold text-primary">{pesos(v.resumen.porCobrarCents)}</td>
                 <td className="px-4 py-3 text-success">{pesos(v.resumen.pagadaCents)}</td>
@@ -167,7 +197,16 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
       </section>
 
       <section className="overflow-x-auto rounded-xl border border-border bg-surface">
-        <p className="px-4 pt-4 text-sm font-medium text-foreground">Ventas</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+          <p className="text-sm font-medium text-foreground">
+            {cierre ? `Ventas del cierre del ${fecha(cierre.cerrada_el as string)}` : "Ventas del periodo actual"}
+          </p>
+          {cierre && (
+            <Link href="/admin/vendedores" className="text-xs text-primary hover:underline">
+              Ver el periodo actual
+            </Link>
+          )}
+        </div>
         <table className="mt-2 w-full min-w-[960px] text-left text-sm">
           <thead>
             <tr className="border-b border-border text-muted">
@@ -183,7 +222,14 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
             </tr>
           </thead>
           <tbody>
-            {ventas.map((v) => (
+            {ventasVisibles.length === 0 && (
+              <tr>
+                <td colSpan={9} className="px-4 py-6 text-center text-muted">
+                  {cierre ? "Este cierre no tiene ventas." : "Todavía no hay ventas en este periodo."}
+                </td>
+              </tr>
+            )}
+            {ventasVisibles.map((v) => (
               <tr
                 key={v.id}
                 id={`venta-${v.id}`}
@@ -233,15 +279,61 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
                 </td>
               </tr>
             ))}
-            {ventas.length === 0 && (
-              <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-muted">
-                  Todavía no hay ventas de vendedores.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
+      </section>
+
+      {/* Cierres de mes (0193): lo que se liquido, con el detalle por vendedor. */}
+      <section className="overflow-x-auto rounded-xl border border-border bg-surface">
+        <p className="px-4 pt-4 text-sm font-medium text-foreground">Cierres anteriores</p>
+        {(liquidaciones ?? []).length === 0 ? (
+          <p className="px-4 pb-4 pt-2 text-sm text-muted">Todavía no has liquidado ningún mes.</p>
+        ) : (
+          <table className="mt-2 w-full min-w-[760px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-muted">
+                <th className="px-4 py-3 font-medium">Cierre</th>
+                <th className="px-4 py-3 font-medium">Licencias</th>
+                <th className="px-4 py-3 font-medium">Vendido</th>
+                <th className="px-4 py-3 font-medium">Comisión pagada</th>
+                <th className="px-4 py-3 font-medium">Por vendedor</th>
+                <th className="px-4 py-3 font-medium" />
+              </tr>
+            </thead>
+            <tbody>
+              {(liquidaciones ?? []).map((l) => {
+                const detalle = (liqVendedores ?? []).filter((d) => d.liquidacion_id === l.id);
+                return (
+                  <tr key={l.id as string} className={`border-b border-border align-top last:border-b-0 ${cierre?.id === l.id ? "bg-primary/5" : ""}`}>
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-foreground">{fecha(l.cerrada_el as string)}</p>
+                      <p className="text-xs text-muted">
+                        {l.desde ? `Periodo desde ${fecha(l.desde as string)}` : "Primer cierre"}
+                        {l.nota ? ` · ${l.nota as string}` : ""}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-foreground">{Number(l.licencias)}</td>
+                    <td className="px-4 py-3 text-foreground">{pesos(Number(l.vendido_cents))}</td>
+                    <td className="px-4 py-3 font-semibold text-success">{pesos(Number(l.comision_cents))}</td>
+                    <td className="px-4 py-3 text-xs">
+                      {detalle.map((d) => (
+                        <p key={d.vendedor_id as string} className="text-muted">
+                          <span className="text-foreground">{nombrePorId.get(d.vendedor_id as string) ?? "Vendedor"}</span>: {Number(d.licencias)}{" "}
+                          {Number(d.licencias) === 1 ? "licencia" : "licencias"} · {pesos(Number(d.comision_cents))}
+                        </p>
+                      ))}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link href={`/admin/vendedores?cierre=${l.id as string}`} className="text-xs text-primary hover:underline">
+                        Ver ventas
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </section>
     </div>
   );

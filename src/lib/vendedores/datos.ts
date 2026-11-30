@@ -15,6 +15,8 @@ export type VentaVista = {
   comisionCents: number;
   estado: EstadoVenta;
   creadaEl: string;
+  /** Cierre en el que se pago (0193). null = periodo actual. */
+  liquidacionId: string | null;
   pagadaEl: string | null;
   notaPago: string | null;
   /** Licencia: espacio del cliente (si ya se registro) y hasta cuando esta pagado. */
@@ -41,6 +43,7 @@ type Fila = {
   created_at: string;
   pagada_at: string | null;
   nota_pago: string | null;
+  liquidacion_id: string | null;
 };
 
 /**
@@ -51,7 +54,7 @@ type Fila = {
 export async function cargarVentas(admin: SupabaseClient, opciones: { soloDe?: string; limite?: number } = {}): Promise<VentaVista[]> {
   let consulta = admin
     .from("ventas_vendedor")
-    .select("id, vendedor_id, contact_id, conversation_id, invitacion_id, cliente_workspace_id, payment_id, plan_id, monto_cents, comision_pct, comision_cents, estado, created_at, pagada_at, nota_pago")
+    .select("id, vendedor_id, contact_id, conversation_id, invitacion_id, cliente_workspace_id, payment_id, plan_id, monto_cents, comision_pct, comision_cents, estado, created_at, pagada_at, nota_pago, liquidacion_id")
     .order("created_at", { ascending: false })
     .limit(opciones.limite ?? 300);
   if (opciones.soloDe) consulta = consulta.eq("vendedor_id", opciones.soloDe);
@@ -120,6 +123,7 @@ export async function cargarVentas(admin: SupabaseClient, opciones: { soloDe?: s
       comisionCents: Number(f.comision_cents),
       estado: f.estado,
       creadaEl: f.created_at,
+      liquidacionId: f.liquidacion_id ?? null,
       pagadaEl: f.pagada_at,
       notaPago: f.nota_pago,
       espacio: e ? { id: e.id as string, nombre: e.name as string, estado: e.status as string, vence: vencePorEsp.get(e.id as string) ?? null } : null,

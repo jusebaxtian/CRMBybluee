@@ -66,9 +66,9 @@ export default async function InboxLayout({
     if (user && (await vendedorActivo(admin, user.id))) {
       const { data: ventas } = await admin
         .from("ventas_vendedor")
-        .select("estado, monto_cents, comision_cents, created_at")
+        .select("estado, monto_cents, comision_cents, created_at, liquidacion_id")
         .eq("vendedor_id", user.id);
-      const r = resumirVentas((ventas ?? []) as Parameters<typeof resumirVentas>[0], new Date());
+      const r = resumirVentas((ventas ?? []) as Parameters<typeof resumirVentas>[0]);
       const pesos = (c: number) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(c / 100);
       bandaVendedor = (
         <Link
