@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Poppins } from "next/font/google";
 import { Check, ArrowRight, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Reveal } from "@/components/marketing/reveal";
@@ -10,6 +9,7 @@ import { ApiConexiones } from "@/components/marketing/api-conexiones";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { AgenteEscribiendo, BandejaViva, Cinta, Contador, Flujo, Testimonios } from "@/components/marketing/viva";
 import { getActivePlansWithFeatures, planCycleLabel, formatCents } from "@/lib/billing/plans";
+import { CLASE_MARCA, ESTILO_MARCA } from "@/components/marketing/marca";
 
 /**
  * Pagina principal con la linea grafica de diciembre 2026 (manual de marca
@@ -18,8 +18,6 @@ import { getActivePlansWithFeatures, planCycleLabel, formatCents } from "@/lib/b
  * antes: problema -> que hace -> como funciona -> IA -> API -> resultados ->
  * planes -> preguntas -> cierre.
  */
-
-const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-poppins" });
 
 const CLIENTES = ["tusrepuestos.com.co", "Crédito Brilla", "Lavaseco Unitex", "GRUPO EXPRO", "Tokio Mayoristas", "SERVIRPLUS", "Asesorías Académicas", "GC Solutions", "Wom Colombia", "YANLA SHOPS"];
 
@@ -81,8 +79,8 @@ export default async function Home() {
 
   return (
     <div
-      className={`marca-oscura ${poppins.variable} min-h-screen overflow-x-hidden bg-background text-foreground/90`}
-      style={{ ["--font-space-grotesk" as string]: "var(--font-poppins)", ["--font-geist-sans" as string]: "var(--font-poppins)", fontFamily: "var(--font-poppins), system-ui, sans-serif" }}
+      className={`${CLASE_MARCA} min-h-screen overflow-x-hidden bg-background text-foreground/90`}
+      style={ESTILO_MARCA}
     >
       {/* Nav */}
       <header className="sticky top-0 z-40 border-b border-white/8 bg-[#04140F]/80 backdrop-blur-md">

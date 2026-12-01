@@ -389,3 +389,7 @@ select option {
 .marca-flotar { animation: marca-flotar 6s ease-in-out infinite; }
 .marca-burbuja { animation: marca-burbuja 4.5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .marca-flotar, .marca-burbuja { animation: none !important; } }
+/* Boton principal de las pantallas de autenticacion con la marca: verde activo
+   con texto oscuro (blanco sobre #22c55e no se lee bien). */
+.marca-oscura .boton-marca { background-color: #22c55e; color: #04140f; box-shadow: 0 10px 30px rgba(34, 197, 94, 0.3); }
+.marca-oscura .boton-marca:hover:not(:disabled) { background-color: #4ade80; }

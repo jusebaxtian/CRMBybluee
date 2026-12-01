@@ -92,7 +92,7 @@ export function BotonEnviar({
       disabled={cargando || props.disabled}
       aria-busy={cargando}
       className={cn(
-        "h-12 w-full rounded-[10px] text-[14px] font-bold transition-[background-color,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.99] disabled:cursor-not-allowed",
+        "boton-marca h-12 w-full rounded-[10px] text-[14px] font-bold transition-[background-color,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.99] disabled:cursor-not-allowed",
         className
       )}
       {...props}

@@ -31,9 +31,14 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "Bybluee",
   },
+  // Cara de la mascota (dic 2026). "?v=2" obliga a los navegadores que
+  // guardaron el logo anterior a pedir el nuevo; /favicon.ico sale de src/app.
   icons: {
-    icon: "/icon-192.png",
-    apple: "/icon-192.png",
+    icon: [
+      { url: "/favicon-32.png?v=2", type: "image/png", sizes: "32x32" },
+      { url: "/icon-192.png?v=2", type: "image/png", sizes: "192x192" },
+    ],
+    apple: "/icon-192.png?v=2",
   },
 };
 

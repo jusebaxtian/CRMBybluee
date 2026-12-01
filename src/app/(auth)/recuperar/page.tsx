@@ -63,7 +63,7 @@ export default function RecuperarPage() {
         </p>
         <Link
           href="/login"
-          className="rounded-[10px] bg-primary px-4 py-2.5 text-center text-[14px] font-semibold text-white hover:bg-primary-hover"
+          className="boton-marca rounded-[10px] bg-primary px-4 py-2.5 text-center text-[14px] font-semibold text-white hover:bg-primary-hover"
         >
           Iniciar sesión
         </Link>
