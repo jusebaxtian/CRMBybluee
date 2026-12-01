@@ -3,6 +3,8 @@ import { Geist, Geist_Mono, Space_Grotesk, Manrope } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { CapturarReferido } from "@/components/referidos/capturar-referido";
+import { VersionNueva } from "@/components/version/version-nueva";
+import { GUARDIAN_DE_VERSION } from "@/lib/version/recarga";
 
 const GTM_ID = "GTM-KNFV6JCN";
 
@@ -57,6 +59,9 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${manrope.variable} h-full antialiased`}
     >
       <head>
+        {/* Guardian de version (1 dic 2026): si quedo abierta una version vieja y
+            un archivo ya no existe tras un despliegue, recarga una vez sola. */}
+        <script dangerouslySetInnerHTML={{ __html: GUARDIAN_DE_VERSION }} />
         <Script id="gtm-script" strategy="afterInteractive">
           {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -81,6 +86,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         </noscript>
         <CapturarReferido />
         {children}
+        <VersionNueva />
       </body>
     </html>
   );
