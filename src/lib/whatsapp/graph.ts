@@ -242,6 +242,27 @@ export async function sendTextMessage(
   });
 }
 
+/**
+ * "Escribiendo..." en el WhatsApp del cliente (1 dic 2026). Meta lo muestra
+ * hasta que llega la respuesta o hasta 25 segundos, y de paso marca como leido
+ * el mensaje del cliente (palomitas azules), como haria una persona.
+ */
+export async function mostrarEscribiendo(phoneNumberId: string, accessToken: string, waMessageId: string): Promise<void> {
+  await graphFetch(`/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      status: "read",
+      message_id: waMessageId,
+      typing_indicator: { type: "text" },
+    }),
+  });
+}
+
 // Interactive reply buttons on a plain session message — no Meta approval
 // needed (unlike template buttons), but only deliverable inside the 24h
 // window like any other free-form message. Max 3 buttons, id max 256

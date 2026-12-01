@@ -1,7 +1,8 @@
 import { tiempoLegible } from "@/lib/ai/seguimientos";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { callAiProvider, type ChatTurn } from "@/lib/ai/providers";
-import { sendTextMessage, sendMediaMessage } from "@/lib/whatsapp/graph";
+import { sendTextMessage, sendMediaMessage, mostrarEscribiendo } from "@/lib/whatsapp/graph";
+import { ESPERA_MINIMA_MS, partirEnBurbujas, pausaAntesDe } from "@/lib/ai/burbujas";
 import { isContactExcludedFromAutomations } from "@/lib/automations/engine";
 import { resolveSendAccount } from "@/lib/whatsapp/account";
 import { recordOutboundMessage } from "@/lib/messaging/record";
@@ -306,6 +307,8 @@ export async function enviarRespuestaDeIa(
     vozId?: string | null;
     /** De donde puede salir un numero largo. Si viene, se quitan los inventados. */
     fuentesDeNumeros?: string;
+    /** Si viene, el texto sale en 2 o 3 mensajes cortos con "escribiendo..." entre uno y otro. */
+    escribiendo?: () => Promise<void>;
   }
 ) {
   const mediaByKey = new Map(d.adjuntos.map((m) => [m.key, m]));
@@ -380,14 +383,21 @@ export async function enviarRespuestaDeIa(
   }
   if (!texto) return;
 
-  const result = await sendTextMessage(d.cuenta.phone_number_id, d.cuenta.access_token, d.waId, texto);
-  await recordOutboundMessage(supabase, {
-    origen: "ia",
-    conversationId: d.conversationId,
-    messageType: "text",
-    body: texto,
-    waMessageId: result.messages[0]?.id,
-  });
+  const burbujas = d.escribiendo ? partirEnBurbujas(texto) : [texto];
+  for (let i = 0; i < burbujas.length; i++) {
+    if (i > 0 && d.escribiendo) {
+      await d.escribiendo();
+      await new Promise((res) => setTimeout(res, pausaAntesDe(burbujas[i])));
+    }
+    const result = await sendTextMessage(d.cuenta.phone_number_id, d.cuenta.access_token, d.waId, burbujas[i]);
+    await recordOutboundMessage(supabase, {
+      origen: "ia",
+      conversationId: d.conversationId,
+      messageType: "text",
+      body: burbujas[i],
+      waMessageId: result.messages[0]?.id,
+    });
+  }
 }
 
 /** Lo que aprende el agente vendedor para este chat: la venta, el cliente y, si puede, la voz. */
@@ -447,7 +457,7 @@ export async function maybeRespondWithAiAgent(
 
   const { data: pastMessages } = await supabase
     .from("messages")
-    .select("direction, body, message_type")
+    .select("direction, body, message_type, wa_message_id")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
     .limit(HISTORY_LIMIT);
@@ -492,6 +502,21 @@ export async function maybeRespondWithAiAgent(
     return;
   }
 
+  // Juanes responde "como persona" (1 dic 2026): "escribiendo..." mientras piensa,
+  // al menos 3 segundos de espera y las respuestas largas en 2 o 3 mensajes.
+  const comoPersona = "esVendedor" in agent;
+  const ultimoEntranteId = ((pastMessages ?? []).find((m) => m.direction === "in")?.wa_message_id as string | null | undefined) ?? null;
+  const inicio = Date.now();
+  const escribiendo = async () => {
+    if (!comoPersona || !ultimoEntranteId) return;
+    try {
+      await mostrarEscribiendo(account.phone_number_id, account.access_token, ultimoEntranteId);
+    } catch {
+      // Es un detalle visual: si Meta no lo acepta, igual se responde.
+    }
+  };
+  await escribiendo();
+
   let reply: string;
   let instrucciones = "";
   try {
@@ -506,6 +531,23 @@ export async function maybeRespondWithAiAgent(
 
   const { customerReply: parsedReply, handoff, mediaKeys: requestedKeys } = interpretAiReply(reply);
   const customerReply = formatoWhatsApp(parsedReply);
+
+  if (comoPersona) {
+    const falta = ESPERA_MINIMA_MS - (Date.now() - inicio);
+    if (falta > 0) await new Promise((res) => setTimeout(res, falta));
+    // Si el cliente escribio otra vez mientras tanto, responde ese mensaje (con
+    // todo el historial) y este se calla: asi no salen dos respuestas seguidas.
+    const { data: masNuevo } = await supabase
+      .from("messages")
+      .select("wa_message_id")
+      .eq("conversation_id", conversationId)
+      .eq("direction", "in")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (ultimoEntranteId && masNuevo?.wa_message_id && masNuevo.wa_message_id !== ultimoEntranteId) return;
+  }
 
   if (handoff) {
     await supabase
@@ -525,6 +567,7 @@ export async function maybeRespondWithAiAgent(
     adjuntos: mediaLibrary,
     vozId: vozDelAgente(agent),
     fuentesDeNumeros: "esVendedor" in agent ? `${instrucciones}\n${history.map((t) => t.content).join("\n")}` : undefined,
+    escribiendo: comoPersona ? escribiendo : undefined,
   });
 }
 

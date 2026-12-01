@@ -681,7 +681,12 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
         }
 
         if (!matchedAutomation && textForAutomations) {
-          await maybeRespondWithAiAgent(supabase, workspaceId, conversation.id, contact.id);
+          // Sin retener el webhook (1 dic 2026): el vendedor espera unos segundos con
+          // "escribiendo..." antes de responder, y Meta reenvia el mensaje si tardamos
+          // en contestarle. Igual que la respuesta a imagenes (responderImagenCuandoSeLea).
+          void maybeRespondWithAiAgent(supabase, workspaceId, conversation.id, contact.id).catch((err) =>
+            console.error(`respuesta de IA fallida: workspace=${workspaceId} conversacion=${conversation.id}:`, err)
+          );
         }
 
         if (!matchedAutomation && lecturaEnCurso) {
