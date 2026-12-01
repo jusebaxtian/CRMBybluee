@@ -30,6 +30,10 @@ export default async function AdminOverviewPage({
   );
   const connectedWorkspaceIds = new Set((connectedAccounts ?? []).map((a) => a.workspace_id));
 
+  // IPs bloqueadas (0196): la lista marca la cuenta cuya IP de registro esta bloqueada.
+  const { data: ipsBloqueadas } = await supabase.from("ips_bloqueadas").select("ip, workspace_id");
+  const ipBloqueada = new Set((ipsBloqueadas ?? []).map((b) => b.ip as string));
+  const espacioConBloqueo = new Set((ipsBloqueadas ?? []).map((b) => b.workspace_id as string | null).filter(Boolean) as string[]);
   const ipCounts = new Map<string, number>();
   for (const w of workspaces ?? []) {
     if (w.signup_ip) ipCounts.set(w.signup_ip, (ipCounts.get(w.signup_ip) ?? 0) + 1);
@@ -85,6 +89,7 @@ export default async function AdminOverviewPage({
         hasWhatsapp: connectedWorkspaceIds.has(w.id),
         signupIp: w.signup_ip,
         sharedIp: w.signup_ip ? (ipCounts.get(w.signup_ip) ?? 0) > 1 : false,
+        ipBloqueada: (!!w.signup_ip && ipBloqueada.has(w.signup_ip)) || espacioConBloqueo.has(w.id),
         lastSignInAt,
       };
   });

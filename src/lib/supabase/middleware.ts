@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_SERVER_URL, SUPABASE_ANON_KEY, SUPABASE_COOKIE_NAME } from "./config";
+import { estaBloqueada, ipDelVisitante, PAGINA_BLOQUEADA } from "@/lib/seguridad/ip-bloqueada";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -26,6 +27,19 @@ export async function updateSession(request: NextRequest) {
       },
     }
   );
+
+  // IPs bloqueadas (0196): desde una IP de la lista no se abre nada del CRM. Los
+  // webhooks de Meta, Bold y Wompi no pasan por aqui (vienen de sus servidores).
+  const ruta = request.nextUrl.pathname;
+  const esWebhook = ruta.startsWith("/api/whatsapp/webhook") || ruta.startsWith("/api/bold") || ruta.startsWith("/api/wompi");
+  if (!esWebhook) {
+    const ip = ipDelVisitante(request.headers);
+    const bloqueada = await estaBloqueada(ip, async (x) => (await supabase.rpc("ip_bloqueada", { p_ip: x })).data === true);
+    if (bloqueada) {
+      if (ruta.startsWith("/api/")) return NextResponse.json({ error: "Acceso bloqueado." }, { status: 403 });
+      return new NextResponse(PAGINA_BLOQUEADA, { status: 403, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+    }
+  }
 
   // Refreshes the auth token if expired — required for Server Components to see a valid session.
   const {

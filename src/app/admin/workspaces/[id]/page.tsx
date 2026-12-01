@@ -15,6 +15,7 @@ import { ClienteEnMiChat, type ClienteDeEspacio } from "@/components/admin/clien
 import { PagosDelCliente, type PagoDelCliente } from "@/components/admin/pagos-del-cliente";
 import { DatosLegalesAdmin } from "@/components/admin/datos-legales-admin";
 import { ReferidosDelEspacio } from "@/components/admin/referidos-del-espacio";
+import { BloqueoIp, type IpDelEspacio } from "@/components/admin/bloqueo-ip";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { getActivationTemplateConfig } from "@/app/actions/admin-whatsapp";
 import { limiteDeNumeros } from "@/lib/whatsapp/limite-numeros";
@@ -162,6 +163,10 @@ export default async function AdminWorkspaceDetailPage({
     ? Math.max(0, Math.floor((Date.now() - new Date(lastSignInAt).getTime()) / (1000 * 60 * 60 * 24)))
     : null;
 
+  // IPs conocidas de la cuenta y si estan bloqueadas (0196).
+  const { data: ipsData } = await supabase.rpc("admin_ips_de_espacio", { p_workspace: workspace.id });
+  const ipsDelEspacio = ((ipsData ?? []) as IpDelEspacio[]).map((i) => ({ ip: i.ip, fuentes: i.fuentes, ultima: i.ultima, bloqueada: !!i.bloqueada }));
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-3">
@@ -218,6 +223,7 @@ export default async function AdminWorkspaceDetailPage({
         <ModuloApiAdmin workspaceId={workspace.id} incluidoEnPlan={!!apiEnPlan} habilitadoAparte={!!apiAparte} />
         <LimiteApiAdmin workspaceId={workspace.id} inicial={limiteApi} />
         <PagosDelCliente pagos={pagos} sinDocumento={!workspace.datos_legales_el} />
+        <BloqueoIp workspaceId={workspace.id} ips={ipsDelEspacio} />
       </div>
 
       <ClienteEnMiChat workspaceId={workspace.id} contactos={contactosDelEspacio} />

@@ -23,6 +23,8 @@ export type FilaCliente = {
   cliente: string | null;
   hasWhatsapp: boolean;
   signupIp: string | null;
+  /** Su IP de registro, o una IP bloqueada desde su ficha, esta en la lista de bloqueo (0196). */
+  ipBloqueada?: boolean;
   sharedIp: boolean;
   lastSignInAt: string | null;
 };
@@ -221,6 +223,15 @@ export function ClientesTabla({ rows, plans }: { rows: FilaCliente[]; plans: { i
                 </td>
                 <td className="px-3 py-3">
                   <p className="text-muted [overflow-wrap:anywhere]">{r.signupIp ?? "—"}</p>
+                  {r.ipBloqueada && (
+                    <a
+                      href={`/admin/workspaces/${r.id}#bloqueo-ip`}
+                      title="Esta cuenta tiene IPs bloqueadas. Abre la ficha para desbloquear."
+                      className="mt-1 mr-1 inline-block w-fit rounded-full border border-red-400 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-400 hover:bg-red-500/20"
+                    >
+                      IP bloqueada
+                    </a>
+                  )}
                   {r.sharedIp && (
                     <span
                       title="Otro workspace se registró desde esta misma IP"
