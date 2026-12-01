@@ -50,6 +50,7 @@ export function PagosDelCliente({ pagos, sinDocumento = false }: { pagos: PagoDe
                 <th className="px-4 py-2 font-medium">Método</th>
                 <th className="px-4 py-2 font-medium">Comprobante</th>
                 <th className="px-4 py-2 font-medium">Soporte</th>
+                <th className="px-4 py-2 font-medium">Cuenta de cobro</th>
               </tr>
             </thead>
             <tbody>
@@ -82,6 +83,12 @@ export function PagosDelCliente({ pagos, sinDocumento = false }: { pagos: PagoDe
                   <td className="px-4 py-2">
                     <a href={`/api/soporte/${p.id}`} className="text-primary hover:underline">
                       PDF
+                    </a>
+                  </td>
+                  <td className="px-4 py-2">
+                    {/* Formato del modelo de Sebastian (1 dic 2026). Solo en el Admin. */}
+                    <a href={`/api/cuenta-cobro/${p.id}`} className="text-primary hover:underline">
+                      Descargar PDF
                     </a>
                   </td>
                 </tr>
