@@ -31,6 +31,8 @@ export function DashboardChrome({
   esVendedor = false,
   billingLocked = false,
   isPlatformAdmin,
+  puedeDarSoporte = false,
+  sinFacturacion = false,
   enabledModules,
   unreadMessagesCount,
   supportWhatsappNumber,
@@ -55,6 +57,8 @@ export function DashboardChrome({
   esVendedor?: boolean;
   billingLocked?: boolean;
   isPlatformAdmin: boolean;
+  puedeDarSoporte?: boolean;
+  sinFacturacion?: boolean;
   enabledModules: string[];
   unreadMessagesCount: number;
   supportWhatsappNumber?: string | null;
@@ -118,6 +122,8 @@ export function DashboardChrome({
           onAlternar={alternarMenu}
           billingLocked={billingLocked}
           isPlatformAdmin={isPlatformAdmin}
+          puedeDarSoporte={puedeDarSoporte}
+          sinFacturacion={sinFacturacion}
           enabledModules={enabledModules}
           unreadMessagesCount={unreadMessagesCount}
           supportWhatsappNumber={supportWhatsappNumber}

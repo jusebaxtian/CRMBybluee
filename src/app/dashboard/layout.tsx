@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DashboardChrome } from "@/components/layout/dashboard-chrome";
 import { ImpersonationBanner } from "@/components/layout/impersonation-banner";
-import { isPlatformAdmin } from "@/lib/admin";
+import { esEquipoSoporte, isPlatformAdmin, soporteEn } from "@/lib/admin";
 import { getWorkspaceId, getImpersonatedWorkspaceId, getWorkspaceRole } from "@/lib/workspace";
 import { BromaInocentes } from "@/components/layout/broma-inocentes";
 import { BROMA_INOCENTES, esDiaDeInocentes } from "@/lib/temporadas/temporadas";
@@ -25,7 +25,12 @@ export default async function DashboardLayout({
   }
 
   const isAdmin = await isPlatformAdmin(supabase);
-  const impersonatedWorkspaceId = isAdmin ? await getImpersonatedWorkspaceId() : null;
+  const cookieDeSoporte = await getImpersonatedWorkspaceId();
+  // Equipo de soporte (0195): tambien entra en modo soporte, pero solo al espacio
+  // que tiene abierto en su sesion, y sin facturacion ni usuarios del cliente.
+  const soporteDelEquipo = !isAdmin && cookieDeSoporte && (await soporteEn(supabase, cookieDeSoporte)) ? cookieDeSoporte : null;
+  const impersonatedWorkspaceId = isAdmin ? cookieDeSoporte : soporteDelEquipo;
+  const puedeDarSoporte = !isAdmin && !impersonatedWorkspaceId ? await esEquipoSoporte(supabase) : false;
   // Distinct from workspaceId below: that one falls back to the admin's own
   // workspace when not impersonating, so it's never null for an admin — this
   // is the one signal for "actually in modo soporte right now" (used to gate
@@ -42,7 +47,8 @@ export default async function DashboardLayout({
   // would silently change their own password while thinking it was the
   // client's.
   let impersonatedOwnerId: string | null = null;
-  if (impersonatedWorkspaceId) {
+  // Solo el administrador cambia la contraseña del dueño; el equipo de soporte no (0195).
+  if (impersonatedWorkspaceId && isAdmin) {
     const { data: ownerRow } = await supabase
       .from("workspace_members")
       .select("user_id")
@@ -218,6 +224,8 @@ export default async function DashboardLayout({
       esVendedor={esVendedor}
       billingLocked={billingLocked}
       isPlatformAdmin={isAdmin}
+      puedeDarSoporte={puedeDarSoporte}
+      sinFacturacion={!!soporteDelEquipo}
       enabledModules={enabledModules}
       unreadMessagesCount={unreadMessagesCount}
       supportWhatsappNumber={supportWhatsappNumber}
@@ -231,7 +239,7 @@ export default async function DashboardLayout({
       impersonatedOwnerId={impersonatedOwnerId}
       isImpersonating={isImpersonating}
       banner={
-        impersonatedWorkspaceId ? <ImpersonationBanner workspaceName={workspaceName} /> : null
+        impersonatedWorkspaceId ? <ImpersonationBanner workspaceName={workspaceName} equipo={!!soporteDelEquipo} /> : null
       }
     >
       {children}

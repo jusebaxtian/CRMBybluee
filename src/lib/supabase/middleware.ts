@@ -46,6 +46,24 @@ export async function updateSession(request: NextRequest) {
         .eq("user_id", user.id)
         .maybeSingle();
       isImpersonatingAdmin = !!adminRow;
+      // Equipo de soporte (0195): entra al espacio que tiene abierto, pero nunca
+      // a la facturacion del cliente.
+      if (!isImpersonatingAdmin && (await supabase.rpc("soporte_en", { p_workspace: impersonatedId })).data === true) {
+        if (pathname.startsWith("/dashboard/billing")) {
+          const url = request.nextUrl.clone();
+          url.pathname = "/dashboard";
+          return NextResponse.redirect(url);
+        }
+        return supabaseResponse;
+      }
+    }
+
+    // La pantalla para elegir el cliente al que se le da soporte (equipo de soporte).
+    if (pathname.startsWith("/dashboard/soporte")) {
+      if ((await supabase.rpc("es_equipo_soporte")).data === true) return supabaseResponse;
+      const url = request.nextUrl.clone();
+      url.pathname = "/dashboard";
+      return NextResponse.redirect(url);
     }
 
     if (!isImpersonatingAdmin) {

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getWorkspaceRole } from "@/lib/workspace";
+import { esSoporteDelEquipo, getWorkspaceRole } from "@/lib/workspace";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { limiteDeAgentes } from "@/lib/agentes/limite-agentes";
 
@@ -14,6 +14,10 @@ async function requireOwnerOrAdmin() {
   const role = await getWorkspaceRole(supabase, workspaceId);
   if (role !== "owner" && role !== "admin") {
     return { error: "No tienes permiso para gestionar agentes." } as const;
+  }
+  // El equipo de soporte (0195) no crea ni borra usuarios del cliente.
+  if (await esSoporteDelEquipo(supabase)) {
+    return { error: "En modo soporte no puedes crear ni eliminar usuarios del cliente." } as const;
   }
 
   return { supabase, workspaceId } as const;

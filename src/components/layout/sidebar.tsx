@@ -52,6 +52,8 @@ export function Sidebar({
   onAlternar,
   billingLocked = false,
   isPlatformAdmin = false,
+  puedeDarSoporte = false,
+  sinFacturacion = false,
   enabledModules = [],
   unreadMessagesCount = 0,
   supportWhatsappNumber,
@@ -68,6 +70,10 @@ export function Sidebar({
   onAlternar?: () => void;
   billingLocked?: boolean;
   isPlatformAdmin?: boolean;
+  /** Equipo de soporte (0195) fuera de un espacio: ve "Soporte a clientes". */
+  puedeDarSoporte?: boolean;
+  /** Equipo de soporte atendiendo un espacio: no ve la facturacion del cliente. */
+  sinFacturacion?: boolean;
   enabledModules?: string[];
   unreadMessagesCount?: number;
   supportWhatsappNumber?: string | null;
@@ -123,6 +129,7 @@ export function Sidebar({
       {/* Navegacion */}
       <nav aria-label="Secciones" className={`flex flex-col gap-[2px] ${e ? "lg:gap-1" : ""}`}>
         {navItems
+          .filter((item) => !(sinFacturacion && item.href === "/dashboard/billing"))
           .filter((item) =>
             billingLocked
               ? item.href === "/dashboard/billing"
@@ -202,6 +209,21 @@ export function Sidebar({
               </div>
             );
           })}
+
+        {puedeDarSoporte && (
+          <Link
+            href="/dashboard/soporte"
+            prefetch={false}
+            onClick={onNavigate}
+            title={e ? "Soporte a clientes" : undefined}
+            className={`mt-1 flex items-center gap-[11px] rounded-[9px] px-3 py-[10px] text-[13.5px] font-medium text-primary transition-all duration-200 hover:bg-[rgba(255,255,255,0.04)] ${filaEncogida}`}
+          >
+            <span aria-hidden className={`flex w-[18px] justify-center ${e ? "lg:w-auto" : ""}`}>
+              <LifeBuoy size={15} className={iconoEncogido} />
+            </span>
+            <span className={`truncate ${nombreEncogido}`}>Soporte a clientes</span>
+          </Link>
+        )}
 
         {isPlatformAdmin && (
           <Link

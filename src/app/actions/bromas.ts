@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getImpersonatedWorkspaceId, getWorkspaceId } from "@/lib/workspace";
-import { isPlatformAdmin } from "@/lib/admin";
 import { BROMA_INOCENTES } from "@/lib/temporadas/temporadas";
 
 /**
@@ -16,7 +15,8 @@ export async function marcarBromaVista(): Promise<void> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return;
-  if ((await isPlatformAdmin(supabase)) && (await getImpersonatedWorkspaceId())) return;
+  // En modo soporte (administrador o equipo de soporte) no se marca nada.
+  if (await getImpersonatedWorkspaceId()) return;
   const workspaceId = await getWorkspaceId(supabase);
   const { error } = await supabase
     .from("bromas_vistas")

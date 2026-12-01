@@ -7,6 +7,7 @@ import { isPlatformAdmin } from "@/lib/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateBoldIntegritySignature, getBoldTransactionStatus } from "@/lib/bold";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
+import { esSoporteDelEquipo } from "@/lib/workspace";
 import { activarPorPago } from "@/lib/billing/activar";
 
 /**
@@ -63,6 +64,8 @@ export async function selectWorkspacePlan(planId: string) {
   const ctx = await requireWorkspace();
   if ("error" in ctx) return { error: ctx.error };
   const { supabase, workspaceId } = ctx;
+  // El equipo de soporte (0195) no toca la facturacion del cliente.
+  if (await esSoporteDelEquipo(supabase)) return { error: "En modo soporte no puedes cambiar la facturación del cliente." };
 
   const { data: plan } = await supabase
     .from("plans")
@@ -86,6 +89,8 @@ export async function createBoldOrder(planId: string | null): Promise<BoldOrderR
   const ctx = await requireWorkspace();
   if ("error" in ctx) return { error: ctx.error };
   const { supabase, workspaceId } = ctx;
+  // El equipo de soporte (0195) no toca la facturacion del cliente.
+  if (await esSoporteDelEquipo(supabase)) return { error: "En modo soporte no puedes cambiar la facturación del cliente." };
 
   const plan = await planParaCobrar(supabase, workspaceId, planId);
   if ("error" in plan) return { error: plan.error };
@@ -180,6 +185,8 @@ export async function uploadPaymentProof(formData: FormData) {
   const ctx = await requireWorkspace();
   if ("error" in ctx) return { error: ctx.error };
   const { supabase, workspaceId } = ctx;
+  // El equipo de soporte (0195) no toca la facturacion del cliente.
+  if (await esSoporteDelEquipo(supabase)) return { error: "En modo soporte no puedes cambiar la facturación del cliente." };
 
   const file = formData.get("proof") as File | null;
   const amountStr = String(formData.get("amount") ?? "");

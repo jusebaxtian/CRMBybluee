@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import type { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isPlatformAdmin } from "@/lib/admin";
+import { isPlatformAdmin, soporteEn } from "@/lib/admin";
 import { IMPERSONATION_COOKIE } from "@/lib/workspace";
 
 /**
@@ -25,7 +25,9 @@ export async function duenoEnModoSoporte(
   workspaceId: string | null
 ): Promise<{ userId: string | null } | null> {
   const impersonado = (await cookies()).get(IMPERSONATION_COOKIE)?.value;
-  if (!workspaceId || !impersonado || impersonado !== workspaceId || !(await isPlatformAdmin(supabase))) return null;
+  if (!workspaceId || !impersonado || impersonado !== workspaceId) return null;
+  // Administrador de la plataforma o equipo de soporte (0195) atendiendo este espacio.
+  if (!(await isPlatformAdmin(supabase)) && !(await soporteEn(supabase, workspaceId))) return null;
   const { data: dueno } = await createAdminClient()
     .from("workspace_members")
     .select("user_id")

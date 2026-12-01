@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { actualizarVendedor, cambiarEstadoVenta, convertirEnVendedor, crearVendedor, liquidarVendedores } from "@/app/actions/vendedores";
 import type { EstadoVenta } from "@/lib/vendedores/comision";
+import { cambiarAccesoDeSoporte } from "@/app/actions/equipo-soporte";
 
 const INPUT =
   "w-full rounded-[9px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary";
@@ -242,6 +243,38 @@ export function LiquidarMes({
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Acceso de soporte (0195): con el activado, el vendedor ve "Soporte a clientes"
+ * y puede entrar en modo soporte al espacio de cualquier cliente (sin
+ * facturacion ni usuarios del cliente). Cada entrada queda registrada.
+ */
+export function AccesoDeSoporte({ userId, activo }: { userId: string; activo: boolean }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pendiente, empezar] = useTransition();
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        disabled={pendiente}
+        onClick={() =>
+          empezar(async () => {
+            setError(null);
+            const r = await cambiarAccesoDeSoporte(userId, !activo);
+            setError(r.error ?? null);
+            router.refresh();
+          })
+        }
+        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${activo ? "bg-primary/15 text-primary" : "bg-border text-muted"}`}
+        title={activo ? "Quitar: deja de poder entrar a los espacios de los clientes" : "Darle acceso de soporte a todos los clientes"}
+      >
+        {activo ? "Soporte: sí" : "Soporte: no"}
+      </button>
+      {error && <span className="text-xs text-red-400">{error}</span>}
     </div>
   );
 }

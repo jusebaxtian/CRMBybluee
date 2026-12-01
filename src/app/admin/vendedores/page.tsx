@@ -5,7 +5,7 @@ import { isPlatformAdmin } from "@/lib/admin";
 import { cargarVentas } from "@/lib/vendedores/datos";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { ETIQUETA_ESTADO, resumirVentas } from "@/lib/vendedores/comision";
-import { AccionesVenta, ConvertirAsesor, EditarVendedor, FormNuevoVendedor, LiquidarMes } from "@/components/admin/vendedores";
+import { AccesoDeSoporte, AccionesVenta, ConvertirAsesor, EditarVendedor, FormNuevoVendedor, LiquidarMes } from "@/components/admin/vendedores";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +72,9 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
     asesores.push({ id: m.user_id as string, nombre: meta?.full_name?.trim() || u.user?.email || "Asesor" });
   }
 
+  // Acceso de soporte a los clientes (0195), por vendedor.
+  const { data: equipoSoporte } = await admin.from("equipo_soporte").select("user_id, activo");
+  const conSoporte = new Set((equipoSoporte ?? []).filter((e) => e.activo).map((e) => e.user_id as string));
   const filasVendedores = await Promise.all(
     (vendedores ?? []).map(async (v) => {
       const { data: u } = await admin.auth.admin.getUserById(v.user_id as string);
@@ -175,6 +178,9 @@ export default async function VendedoresPage({ searchParams }: { searchParams: P
                 </td>
                 <td className="px-4 py-3">
                   <EditarVendedor userId={v.id} pct={v.pct} activo={v.activo} />
+                  <div className="mt-1.5">
+                    <AccesoDeSoporte userId={v.id} activo={conSoporte.has(v.id)} />
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-foreground">
                   {v.resumen.licenciasPeriodo} <span className="text-xs text-muted">({v.resumen.licenciasTotal} en total)</span>
