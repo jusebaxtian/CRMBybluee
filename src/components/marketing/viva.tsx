@@ -125,32 +125,32 @@ export function BandejaViva() {
   const ultimo = visibles[visibles.length - 1]?.[1] ?? "¿Tienen envío a Cali?";
 
   return (
-    <div className="viva-inbox grid min-h-[400px] overflow-hidden rounded-[18px] border border-[#223028] bg-[#111814] shadow-[0_40px_100px_rgba(0,0,0,0.65),0_0_0_1px_#1ba84a22] sm:grid-cols-[210px_1fr]" aria-hidden="true">
-      <div className="hidden border-r border-[#223028] bg-[#0f1612] p-2.5 sm:block">
-        <h6 className="mx-1.5 mb-2.5 mt-1 flex justify-between text-[11px] uppercase tracking-[.1em] text-[#7c8a82]">
+    <div className="viva-inbox grid min-h-[400px] overflow-hidden rounded-[18px] border border-border bg-[#0A231B] shadow-[0_40px_100px_rgba(0,0,0,0.6),0_0_0_1px_#22c55e22] sm:grid-cols-[210px_1fr]" aria-hidden="true">
+      <div className="hidden border-r border-border bg-[#081E17] p-2.5 sm:block">
+        <h6 className="mx-1.5 mb-2.5 mt-1 flex justify-between text-[11px] uppercase tracking-[.1em] text-muted">
           Conversaciones <em className="rounded-full bg-primary px-1.5 text-[10px] not-italic text-white">{badge}</em>
         </h6>
-        <div className="flex items-center gap-2 rounded-[10px] bg-[#1ba84a22] p-2 text-xs">
-          <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#2a3630] text-[11px] font-extrabold text-[#cfe3d6]">LG</div>
+        <div className="flex items-center gap-2 rounded-[10px] bg-[#22c55e1f] p-2 text-xs">
+          <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#14463A] text-[11px] font-extrabold text-[#D1FAE5]">LG</div>
           <p className="m-0 leading-tight">
             Laura Gómez
-            <small className="block max-w-[110px] truncate text-[#7c8a82]">{ultimo}</small>
+            <small className="block max-w-[110px] truncate text-muted">{ultimo}</small>
           </p>
           <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-extrabold text-white">2</span>
         </div>
         {LISTA.map(([av, nombre, prev, num]) => (
           <div key={nombre} className="flex items-center gap-2 rounded-[10px] p-2 text-xs">
-            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#2a3630] text-[11px] font-extrabold text-[#cfe3d6]">{av}</div>
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#14463A] text-[11px] font-extrabold text-[#D1FAE5]">{av}</div>
             <p className="m-0 leading-tight">
               {nombre}
-              <small className="block max-w-[110px] truncate text-[#7c8a82]">{prev}</small>
+              <small className="block max-w-[110px] truncate text-muted">{prev}</small>
             </p>
             {num && <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-extrabold text-white">{num}</span>}
           </div>
         ))}
       </div>
-      <div className="flex flex-col bg-[#0d1310]">
-        <header className="flex items-center justify-between border-b border-[#223028] px-3.5 py-2.5 text-[12.5px]">
+      <div className="flex flex-col bg-[#06180F]">
+        <header className="flex items-center justify-between border-b border-border px-3.5 py-2.5 text-[12.5px]">
           <b>Laura Gómez</b>
           <span className="flex items-center gap-1.5 text-[11px] text-primary">
             <i className="viva-blink inline-block h-1.5 w-1.5 rounded-full bg-primary" />
@@ -163,10 +163,10 @@ export function BandejaViva() {
               key={i}
               className={`viva-msg max-w-[80%] rounded-[12px] px-[11px] py-2 text-[12.5px] leading-[1.35] ${
                 k === "in"
-                  ? "self-start rounded-bl-[4px] bg-[#1c2620]"
+                  ? "self-start rounded-bl-[4px] bg-[#123329]"
                   : k === "out"
                     ? "self-end rounded-br-[4px] bg-primary text-white"
-                    : "self-end border border-dashed border-[#1ba84a88] bg-[#0f1a13] text-[#cfe3d6]"
+                    : "self-end border border-dashed border-[#22c55e88] bg-[#0B2A1E] text-[#D1FAE5]"
               }`}
             >
               {txt}
@@ -174,14 +174,14 @@ export function BandejaViva() {
             </div>
           ))}
           {typing && (
-            <div className="flex gap-1 self-start rounded-[12px] bg-[#1c2620] px-3 py-2">
-              <b className="viva-dot h-1.5 w-1.5 rounded-full bg-[#7c8a82]" />
-              <b className="viva-dot h-1.5 w-1.5 rounded-full bg-[#7c8a82]" style={{ animationDelay: ".15s" }} />
-              <b className="viva-dot h-1.5 w-1.5 rounded-full bg-[#7c8a82]" style={{ animationDelay: ".3s" }} />
+            <div className="flex gap-1 self-start rounded-[12px] bg-[#123329] px-3 py-2">
+              <b className="viva-dot h-1.5 w-1.5 rounded-full bg-[#9CA3AF]" />
+              <b className="viva-dot h-1.5 w-1.5 rounded-full bg-[#9CA3AF]" style={{ animationDelay: ".15s" }} />
+              <b className="viva-dot h-1.5 w-1.5 rounded-full bg-[#9CA3AF]" style={{ animationDelay: ".3s" }} />
             </div>
           )}
         </div>
-        <div className="flex justify-between border-t border-[#223028] px-3.5 py-2.5 text-xs text-[#7c8a82]">
+        <div className="flex justify-between border-t border-border px-3.5 py-2.5 text-xs text-muted">
           <span>Escribe un mensaje…</span>
           <span>⏰ 📎 🎤</span>
         </div>
@@ -193,7 +193,7 @@ export function BandejaViva() {
 /* ---------- Flujo ---------- */
 const PASOS = [
   ["💬", "El cliente escribe", "Por anuncio, por tu web o porque te tenía guardado."],
-  ["⚡", "ByBluee responde en 2 seg", "Bienvenida y respuesta al instante, 24/7."],
+  ["⚡", "Bybluee responde en 2 seg", "Bienvenida y respuesta al instante, 24/7."],
   ["👤", "Se asigna a tu equipo", "Cae en la bandeja de la persona correcta, en el computador o en su celular."],
   ["↻", "Seguimiento", "Si se queda callado, el sistema insiste por ti."],
   ["✅", "Venta", "Etiqueta, reporte y el próximo cliente ya está entrando."],
@@ -239,7 +239,7 @@ export function Flujo() {
             >
               {ic}
             </div>
-            <h4 className={`mb-1 font-dash-display text-[15px] font-semibold ${on ? "text-[#7ee3a1]" : "text-foreground"}`}>{t}</h4>
+            <h4 className={`mb-1 font-dash-display text-[15px] font-semibold ${on ? "text-primary-hover" : "text-foreground"}`}>{t}</h4>
             <p className="m-0 text-[12.5px] leading-[1.45] text-muted">{d}</p>
           </div>
         );
@@ -312,8 +312,8 @@ export function AgenteEscribiendo() {
     };
   }, []);
   return (
-    <div ref={ref} className="flex min-h-[280px] flex-col gap-2 rounded-[16px] border border-[#223028] bg-[#0d1310] p-4 text-[13px] shadow-[0_30px_80px_rgba(0,0,0,0.5)]">
-      <div className="flex justify-between text-[11px] uppercase tracking-[.1em] text-[#7c8a82]">
+    <div ref={ref} className="flex min-h-[280px] flex-col gap-2 rounded-[16px] border border-border bg-[#06180F] p-4 text-[13px] shadow-[0_30px_80px_rgba(0,0,0,0.5)]">
+      <div className="flex justify-between text-[11px] uppercase tracking-[.1em] text-muted">
         <span>Chat · 11:48 p.m.</span>
         <em className="not-italic text-primary">● IA activa</em>
       </div>
@@ -321,13 +321,13 @@ export function AgenteEscribiendo() {
         <div
           key={i}
           className={`viva-msg max-w-[88%] rounded-[12px] px-[11px] py-2 leading-[1.35] ${
-            l.k === "in" ? "self-start rounded-bl-[4px] bg-[#1c2620]" : "self-end border border-dashed border-[#1ba84a88] bg-[#0f1a13] text-[#cfe3d6]"
+            l.k === "in" ? "self-start rounded-bl-[4px] bg-[#123329]" : "self-end border border-dashed border-[#22c55e88] bg-[#0B2A1E] text-[#D1FAE5]"
           }`}
         >
           {l.parcial !== undefined ? (
             <>
               {l.txt.slice(0, l.parcial)}
-              <span className="viva-blink ml-0.5 inline-block h-3 w-0.5 bg-[#cfe3d6] align-[-2px]" />
+              <span className="viva-blink ml-0.5 inline-block h-3 w-0.5 bg-[#D1FAE5] align-[-2px]" />
             </>
           ) : (
             <>
@@ -356,18 +356,18 @@ export function Testimonios() {
     return () => clearInterval(iv);
   }, []);
   return (
-    <div className="relative min-h-[220px] overflow-hidden rounded-[16px] border border-border bg-[linear-gradient(180deg,#12261a,#0e1411)] p-6">
+    <div className="relative min-h-[220px] overflow-hidden rounded-[16px] border border-[#22C55E]/25 bg-[linear-gradient(160deg,#0B6B4F,#064E3B)] p-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.4)]">
       {QUOTES.map(([q, quien, ciudad], k) => (
         <div key={k} className={`absolute inset-6 flex flex-col justify-between transition-all duration-500 ${k === i ? "translate-x-0 opacity-100" : "translate-x-5 opacity-0"}`}>
-          <p className="m-0 font-dash-display text-xl leading-[1.35] text-foreground">{q}</p>
-          <footer className="mt-3.5 text-[12.5px] text-muted">
-            <b className="text-foreground">{quien}</b> · {ciudad}
+          <p className="m-0 font-dash-display text-xl leading-[1.35] text-white">{q}</p>
+          <footer className="mt-3.5 text-[12.5px] text-[#A7F3D0]">
+            <b className="text-white">{quien}</b> · {ciudad}
           </footer>
         </div>
       ))}
       <div className="absolute bottom-4 right-5 flex gap-1.5">
         {QUOTES.map((_, k) => (
-          <i key={k} className={`h-1.5 w-1.5 rounded-full ${k === i ? "bg-primary" : "bg-[#2a3630]"}`} />
+          <i key={k} className={`h-1.5 w-1.5 rounded-full ${k === i ? "bg-[#A3E635]" : "bg-white/25"}`} />
         ))}
       </div>
     </div>

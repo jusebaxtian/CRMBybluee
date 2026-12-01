@@ -23,13 +23,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CRM ByBluee",
+  title: "Bybluee CRM · Tus agentes de IA atienden. Tú cierras.",
   description: "Gestiona tus conversaciones de WhatsApp Business",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "ByBluee",
+    title: "Bybluee",
   },
   icons: {
     icon: "/icon-192.png",

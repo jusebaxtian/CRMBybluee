@@ -369,3 +369,23 @@ select option {
 .react-flow__handle { border-color: var(--border); background: var(--background); }
 .react-flow__handle-connecting { background: var(--warning); }
 .react-flow__handle-valid { background: var(--success); }
+
+/* Linea grafica de diciembre 2026 (pagina principal), version oscura que
+   pidio Sebastian: verdes de la marca sobre fondo verde casi negro y Poppins.
+   Redefine los tokens solo dentro de la pagina. */
+.marca-oscura {
+  --background: #04140f;
+  --surface: #0a231b;
+  --surface-hover: #0f2e24;
+  --border: #1a4034;
+  --foreground: #ecfdf5;
+  --muted: #9fbfb2;
+  --primary: #22c55e;
+  --primary-hover: #4ade80;
+  color-scheme: dark;
+}
+@keyframes marca-flotar { 50% { transform: translateY(-12px); } }
+@keyframes marca-burbuja { 50% { transform: translateY(-6px); } }
+.marca-flotar { animation: marca-flotar 6s ease-in-out infinite; }
+.marca-burbuja { animation: marca-burbuja 4.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .marca-flotar, .marca-burbuja { animation: none !important; } }

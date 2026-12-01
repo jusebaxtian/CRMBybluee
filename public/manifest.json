@@ -1,11 +1,11 @@
 {
-  "name": "CRM ByBluee",
-  "short_name": "ByBluee",
+  "name": "Bybluee CRM",
+  "short_name": "Bybluee",
   "description": "Gestiona tus conversaciones de WhatsApp Business desde el celular",
   "start_url": "/dashboard/inbox",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0a0a0a",
+  "background_color": "#E8F9F0",
   "theme_color": "#16a34a",
   "orientation": "any",
   "icons": [

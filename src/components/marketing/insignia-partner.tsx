@@ -66,10 +66,10 @@ export function InsigniaPartner({ compacta = false }: { compacta?: boolean }) {
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-[14px] border border-border bg-[#0b100d] px-6 py-4 text-foreground shadow-[0_10px_40px_rgba(0,0,0,.35)]">
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-[14px] border border-border bg-[#0A231B] px-6 py-4 text-foreground shadow-[0_10px_30px_rgba(0,0,0,.3)]">
         {contenido}
       </div>
-      <p className="text-[12px] text-[#7c8a82]">Somos partner oficial de Meta: tu número se conecta con la API oficial de WhatsApp Business.</p>
+      <p className="text-[12px] text-muted">Somos partner oficial de Meta: tu número se conecta con la API oficial de WhatsApp Business.</p>
     </div>
   );
 }

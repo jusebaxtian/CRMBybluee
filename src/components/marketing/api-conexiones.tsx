@@ -2,7 +2,7 @@ import { Reveal } from "@/components/marketing/reveal";
 
 /**
  * Seccion "API y Webhooks" de la pagina principal (diseño "Centro de conexiones"):
- * ByBluee en el centro, lo que entra por API a un lado y lo que sale por webhook
+ * Bybluee en el centro, lo que entra por API a un lado y lo que sale por webhook
  * al otro, y tres tarjetas debajo. Solo promete lo que existe hoy.
  */
 
@@ -68,23 +68,23 @@ export function ApiConexiones({
         <Reveal delay={80}>
           <div className="grid items-center gap-5 md:grid-cols-[1fr_auto_1fr]">
             <div className="grid gap-3">
-              <h6 className="text-[11.5px] font-extrabold uppercase tracking-[.12em] text-[#7c8a82]">Entra por API →</h6>
+              <h6 className="text-[11.5px] font-extrabold uppercase tracking-[.12em] text-muted">Entra por API →</h6>
               {ENTRAN.map(([i, t, d]) => (
                 <Nodo key={t} icono={i} titulo={t} detalle={d} />
               ))}
             </div>
 
-            <div className="mx-auto grid h-[200px] w-[200px] place-items-center rounded-full border border-primary/40 bg-[radial-gradient(circle_at_50%_40%,#12301c,#0c1410)] text-center shadow-[0_0_0_14px_#1ba84a10,0_0_0_30px_#1ba84a08,0_20px_60px_#1ba84a30]">
+            <div className="mx-auto grid h-[200px] w-[200px] place-items-center rounded-full border border-[#A3E635]/60 bg-[radial-gradient(circle_at_50%_35%,#0B6B4F,#064E3B)] text-center text-white shadow-[0_0_0_14px_#22c55e14,0_0_0_30px_#22c55e0a,0_20px_60px_rgba(6,78,59,0.3)]">
               <div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="ByBluee" className="mx-auto mb-2 h-[54px] w-[54px] rounded-[14px]" />
-                <b className="font-dash-display text-[17px] font-bold">ByBluee CRM</b>
-                <span className="mt-0.5 block text-[11.5px] font-bold text-[#7ee3a1]">API oficial de WhatsApp</span>
+                <img src="/marca/logo-cara-192.png" alt="Bybluee" className="mx-auto mb-2 h-[58px] w-[58px] rounded-[16px]" />
+                <b className="font-dash-display text-[17px] font-bold">Bybluee CRM</b>
+                <span className="mt-0.5 block text-[11.5px] font-bold text-[#A3E635]">API oficial de WhatsApp</span>
               </div>
             </div>
 
             <div className="grid gap-3">
-              <h6 className="text-[11.5px] font-extrabold uppercase tracking-[.12em] text-[#7c8a82]">← Sale por Webhook</h6>
+              <h6 className="text-[11.5px] font-extrabold uppercase tracking-[.12em] text-muted">← Sale por Webhook</h6>
               {SALEN.map(([i, t, d]) => (
                 <Nodo key={t} icono={i} titulo={t} detalle={d} />
               ))}
@@ -96,7 +96,7 @@ export function ApiConexiones({
           {TARJETAS.map(([ic, t, d], i) => (
             <Reveal key={t} delay={i * 80}>
               <div className="h-full rounded-[16px] border border-border bg-surface p-5 transition duration-300 hover:-translate-y-1.5 hover:border-primary/50">
-                <div className="grid h-[38px] w-[38px] place-items-center rounded-[10px] bg-primary/15 text-lg font-black text-[#7ee3a1]">{ic}</div>
+                <div className="grid h-[38px] w-[38px] place-items-center rounded-[10px] bg-primary/15 text-lg font-black text-primary-hover">{ic}</div>
                 <h3 className="mb-1.5 mt-3 font-dash-display text-lg font-bold tracking-[-.02em]">{t}</h3>
                 <p className="text-[13.5px] leading-[1.55] text-muted">{d}</p>
               </div>
@@ -109,7 +109,7 @@ export function ApiConexiones({
             <a href={waHref} target="_blank" rel="noopener noreferrer" className={btn}>Quiero la API →</a>
             <a href={waHref} target="_blank" rel="noopener noreferrer" className={btnGhost}>Hablar con ventas</a>
           </div>
-          <p className="mt-3.5 text-center text-[12.5px] text-[#7c8a82]">Módulo adicional · Incluye documentación con ejemplos, OpenAPI y colección de Postman</p>
+          <p className="mt-3.5 text-center text-[12.5px] text-muted">Módulo adicional · Incluye documentación con ejemplos, OpenAPI y colección de Postman</p>
         </Reveal>
       </div>
     </section>

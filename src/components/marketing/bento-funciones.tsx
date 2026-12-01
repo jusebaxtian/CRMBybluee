@@ -46,14 +46,14 @@ function Tarjeta({ f }: { f: Funcion }) {
       // que sigue al cursor solo asoma por el borde de 1px (border-box).
       style={{
         background:
-          "linear-gradient(var(--background), var(--background)) padding-box, radial-gradient(170px circle at var(--x, -400px) var(--y, -400px), var(--primary), var(--border) 75%) border-box",
+          "linear-gradient(var(--surface), var(--surface)) padding-box, radial-gradient(170px circle at var(--x, -400px) var(--y, -400px), var(--primary), var(--border) 75%) border-box",
       }}
     >
       {/* Resplandor muy suave detras del contenido, nunca encima de las letras. */}
       <span
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 [@media(hover:hover)]:group-hover/bento:opacity-100"
-        style={{ background: "radial-gradient(220px circle at var(--x, -400px) var(--y, -400px), #1ba84a12, transparent 70%)" }}
+        style={{ background: "radial-gradient(220px circle at var(--x, -400px) var(--y, -400px), #22c55e14, transparent 70%)" }}
       />
       {f.visual && (
         <div aria-hidden className="mb-4 flex min-h-[96px] flex-1 items-center justify-center transition-transform duration-500 motion-safe:group-hover/bento:-translate-y-1">
