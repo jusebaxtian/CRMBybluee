@@ -37,3 +37,13 @@ export function temporadaActiva(ahoraMs: number = Date.now()): IdTemporada | nul
 export function esTemporada(valor: string | null): valor is IdTemporada {
   return IDS.includes(valor as IdTemporada);
 }
+
+/**
+ * Dia de la broma de los Santos Inocentes (28 dic 2026, hora de Bogota). No es
+ * una temporada con etiqueta: solo dice si hoy toca la pantalla del "¡Caiste!".
+ */
+export const BROMA_INOCENTES = "inocentes-2026";
+export function esDiaDeInocentes(ahoraMs: number = Date.now()): boolean {
+  const f = fechaEnBogota(ahoraMs);
+  return f.anio === 2026 && f.mes === 12 && f.dia === 28;
+}

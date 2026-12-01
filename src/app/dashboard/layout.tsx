@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { DashboardChrome } from "@/components/layout/dashboard-chrome";
 import { ImpersonationBanner } from "@/components/layout/impersonation-banner";
 import { isPlatformAdmin } from "@/lib/admin";
 import { getWorkspaceId, getImpersonatedWorkspaceId, getWorkspaceRole } from "@/lib/workspace";
+import { BromaInocentes } from "@/components/layout/broma-inocentes";
+import { BROMA_INOCENTES, esDiaDeInocentes } from "@/lib/temporadas/temporadas";
 
 export default async function DashboardLayout({
   children,
@@ -183,6 +186,26 @@ export default async function DashboardLayout({
   const supportWhatsappMessage =
     supportSettings?.find((s) => s.key === "support_whatsapp_message")?.value ?? null;
 
+  // Broma de los Santos Inocentes (28 dic 2026): solo dueños y administradores
+  // de cuentas al dia, nunca en modo soporte, una sola vez por persona.
+  let bromaInocentes = false;
+  if (
+    esDiaDeInocentes() &&
+    !isImpersonating &&
+    workspaceId &&
+    (workspaceRole === "owner" || workspaceRole === "admin") &&
+    !billingLocked &&
+    workspace?.status !== "past_due" &&
+    workspace?.status !== "canceled"
+  ) {
+    const [{ data: pausado }, { data: vista }] = await Promise.all([
+      // espacio_pausado solo se puede llamar con la llave de servicio (0182).
+      createAdminClient().rpc("espacio_pausado", { p_workspace: workspaceId }),
+      supabase.from("bromas_vistas").select("broma").eq("user_id", user.id).eq("broma", BROMA_INOCENTES).maybeSingle(),
+    ]);
+    bromaInocentes = !pausado && !vista;
+  }
+
   // Menu lateral encogido: se recuerda en una cookie para pintarlo igual desde el servidor.
   const menuEncogido = (await cookies()).get("menu_encogido")?.value === "1";
 
@@ -212,6 +235,7 @@ export default async function DashboardLayout({
       }
     >
       {children}
+      <BromaInocentes activa={bromaInocentes} nombreCuenta={workspaceName} />
     </DashboardChrome>
   );
 }

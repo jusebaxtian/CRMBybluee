@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { temporadaActiva } from "@/lib/temporadas/temporadas";
+import { esDiaDeInocentes, temporadaActiva } from "@/lib/temporadas/temporadas";
 
 // Las horas se dan en Bogotá (UTC-5): "00:00 en Bogotá" es 05:00 UTC.
 const bogota = (iso: string) => new Date(`${iso}-05:00`).getTime();
@@ -83,5 +83,18 @@ describe("entre temporadas y otros años", () => {
     expect(temporadaActiva(Date.UTC(2026, 11, 26, 2, 0, 0))).toBe("nochebuena");
     // 6 de diciembre 22:00 en Bogotá ya es 7 de diciembre 03:00 UTC: todavía no son las velitas.
     expect(temporadaActiva(Date.UTC(2026, 11, 7, 3, 0, 0))).toBe("diciembre");
+  });
+});
+
+describe("Santos Inocentes: solo el 28 de diciembre de 2026 (hora de Bogotá)", () => {
+  it("el 27 a las 23:59 no, el 28 todo el día sí, el 29 no", () => {
+    expect(esDiaDeInocentes(bogota("2026-12-27T23:59:59"))).toBe(false);
+    expect(esDiaDeInocentes(bogota("2026-12-28T00:00:00"))).toBe(true);
+    expect(esDiaDeInocentes(bogota("2026-12-28T23:59:59"))).toBe(true);
+    expect(esDiaDeInocentes(bogota("2026-12-29T00:00:00"))).toBe(false);
+  });
+
+  it("no se repite otro año", () => {
+    expect(esDiaDeInocentes(bogota("2027-12-28T12:00:00"))).toBe(false);
   });
 });
