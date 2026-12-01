@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ArrowLeftRight, Menu, X } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { OPCIONES_ADMIN } from "@/components/admin/menu-admin";
+import { LogoMascota } from "@/components/marketing/logo-mascota";
 
 /**
  * Barra superior del panel admin en celular (en escritorio no se ve: ahi esta el
@@ -20,8 +21,7 @@ export function MenuMovilAdmin({ correo }: { correo: string }) {
     <div className="sticky top-0 z-30 border-b border-border bg-surface md:hidden">
       <div className="flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ByBluee" className="h-7 w-7 rounded-lg" />
+          <LogoMascota alt="Bybluee" className="h-7 w-7" imgClassName="rounded-lg" />
           <div className="leading-tight">
             <p className="text-sm font-semibold text-foreground">ByBluee</p>
             <p className="text-[11px] text-muted">Panel admin</p>

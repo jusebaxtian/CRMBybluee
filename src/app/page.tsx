@@ -10,6 +10,7 @@ import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { AgenteEscribiendo, BandejaViva, Cinta, Contador, Flujo, Testimonios } from "@/components/marketing/viva";
 import { getActivePlansWithFeatures, planCycleLabel, formatCents } from "@/lib/billing/plans";
 import { CLASE_MARCA, ESTILO_MARCA } from "@/components/marketing/marca";
+import { LogoMascota } from "@/components/marketing/logo-mascota";
 
 /**
  * Pagina principal con la linea grafica de diciembre 2026 (manual de marca
@@ -55,8 +56,7 @@ function Mascota({ expresion, className = "" }: { expresion: string; className?:
 function Logo({ tam = 36 }: { tam?: number }) {
   return (
     <span className="flex items-center gap-2.5">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/marca/logo-cara-192.png" alt="Bybluee" width={tam} height={tam} className="rounded-[11px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_6px_18px_rgba(34,197,94,0.25)]" style={{ width: tam, height: tam }} />
+      <LogoMascota src="/marca/logo-cara-192.png" alt="Bybluee" style={{ width: tam, height: tam }} imgClassName="rounded-[11px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_6px_18px_rgba(34,197,94,0.25)]" />
       <span className="whitespace-nowrap font-dash-display text-lg font-bold tracking-[-.01em] text-foreground">
         Bybluee <span className="text-[#22C55E]">CRM</span>
       </span>

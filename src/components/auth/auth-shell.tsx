@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ProductPanel } from "@/components/auth/product-panel";
 import { CLASE_MARCA, ESTILO_MARCA } from "@/components/marketing/marca";
+import { LogoMascota } from "@/components/marketing/logo-mascota";
 
 /**
  * Marco comun de las pantallas de autenticacion (login, registro,
@@ -31,8 +32,7 @@ export function AuthShell({
       <main className="relative flex flex-col overflow-hidden px-6 py-8 sm:px-10 lg:px-16 xl:px-24">
         <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,#22C55E22,transparent_65%)]" />
         <Link href="/" className="relative flex w-fit items-center gap-2.5" aria-label="Bybluee CRM, inicio">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/marca/logo-cara-192.png" alt="" className="h-10 w-10 rounded-[12px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_6px_18px_rgba(34,197,94,0.25)]" />
+          <LogoMascota src="/marca/logo-cara-192.png" className="h-10 w-10" imgClassName="rounded-[12px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_6px_18px_rgba(34,197,94,0.25)]" />
           <span className="font-dash-display text-[18px] font-bold tracking-[-.01em]">
             Bybluee <span className="text-[#22C55E]">CRM</span>
           </span>

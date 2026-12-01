@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isPlatformAdmin } from "@/lib/admin";
 import { logout } from "@/app/actions/auth";
 import { MenuMovilAdmin } from "@/components/admin/menu-movil";
+import { LogoMascota } from "@/components/marketing/logo-mascota";
 
 export default async function AdminLayout({
   children,
@@ -28,8 +29,7 @@ export default async function AdminLayout({
       <MenuMovilAdmin correo={user.email ?? ""} />
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface md:flex">
         <div className="flex items-center gap-2 px-6 py-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ByBluee" className="h-8 w-8 rounded-lg" />
+          <LogoMascota alt="Bybluee" className="h-8 w-8" imgClassName="rounded-lg" />
           <div>
             <p className="text-lg font-semibold text-foreground">ByBluee</p>
             <p className="text-xs text-muted">Panel admin</p>

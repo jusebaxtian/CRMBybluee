@@ -3,15 +3,23 @@
  * rango de fechas (hora de Bogota) y se quita sola al terminar. Para otro año o
  * rango basta con cambiar esta lista.
  */
-export type IdTemporada = "halloween" | "navidad" | "ofertas";
+export type IdTemporada = "halloween" | "navidad" | "ofertas" | "diciembre" | "velitas" | "nochebuena" | "ano_nuevo";
 
 type Rango = { id: IdTemporada; anio: number; mes: number; desdeDia: number; hastaDia: number };
 
 export const TEMPORADAS: Rango[] = [
   { id: "ofertas", anio: 2026, mes: 10, desdeDia: 15, hastaDia: 17 },
   { id: "halloween", anio: 2026, mes: 10, desdeDia: 28, hastaDia: 31 },
-  { id: "navidad", anio: 2026, mes: 12, desdeDia: 7, hastaDia: 25 },
+  // Diciembre 2026 (aprobado por Sebastian el 1 dic): tambien cambia el logo de la mascota.
+  { id: "diciembre", anio: 2026, mes: 12, desdeDia: 1, hastaDia: 6 },
+  { id: "velitas", anio: 2026, mes: 12, desdeDia: 7, hastaDia: 7 },
+  { id: "navidad", anio: 2026, mes: 12, desdeDia: 8, hastaDia: 23 },
+  { id: "nochebuena", anio: 2026, mes: 12, desdeDia: 24, hastaDia: 25 },
+  { id: "ano_nuevo", anio: 2026, mes: 12, desdeDia: 31, hastaDia: 31 },
+  { id: "ano_nuevo", anio: 2027, mes: 1, desdeDia: 1, hastaDia: 1 },
 ];
+
+const IDS: IdTemporada[] = ["halloween", "navidad", "ofertas", "diciembre", "velitas", "nochebuena", "ano_nuevo"];
 
 /** Bogota es UTC-5 todo el año: la fecha "de pared" se saca restando 5 horas. */
 function fechaEnBogota(ahoraMs: number): { anio: number; mes: number; dia: number } {
@@ -27,5 +35,5 @@ export function temporadaActiva(ahoraMs: number = Date.now()): IdTemporada | nul
 }
 
 export function esTemporada(valor: string | null): valor is IdTemporada {
-  return valor === "halloween" || valor === "navidad" || valor === "ofertas";
+  return IDS.includes(valor as IdTemporada);
 }

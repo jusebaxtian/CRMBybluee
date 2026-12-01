@@ -20,19 +20,40 @@ describe("Halloween: del 28 al 31 de octubre de 2026", () => {
   });
 });
 
-describe("Navidad: del 7 al 25 de diciembre de 2026", () => {
-  it("el 6 todavía no", () => {
-    expect(temporadaActiva(bogota("2026-12-06T23:59:59"))).toBeNull();
+describe("Diciembre de 2026: luces, velitas, Navidad, Nochebuena y Año Nuevo", () => {
+  it("el 30 de noviembre todavía no hay nada", () => {
+    expect(temporadaActiva(bogota("2026-11-30T23:59:59"))).toBeNull();
   });
 
-  it("se enciende el 7 y sigue hasta el 25 inclusive", () => {
-    expect(temporadaActiva(bogota("2026-12-07T00:00:00"))).toBe("navidad");
-    expect(temporadaActiva(bogota("2026-12-24T20:00:00"))).toBe("navidad");
-    expect(temporadaActiva(bogota("2026-12-25T23:59:59"))).toBe("navidad");
+  it("del 1 al 6: luces y arbolito", () => {
+    expect(temporadaActiva(bogota("2026-12-01T00:00:00"))).toBe("diciembre");
+    expect(temporadaActiva(bogota("2026-12-06T23:59:59"))).toBe("diciembre");
   });
 
-  it("se apaga el 26", () => {
+  it("el 7: noche de velitas", () => {
+    expect(temporadaActiva(bogota("2026-12-07T00:00:00"))).toBe("velitas");
+    expect(temporadaActiva(bogota("2026-12-07T23:59:59"))).toBe("velitas");
+  });
+
+  it("del 8 al 23: gorro de Navidad", () => {
+    expect(temporadaActiva(bogota("2026-12-08T00:00:00"))).toBe("navidad");
+    expect(temporadaActiva(bogota("2026-12-23T23:59:59"))).toBe("navidad");
+  });
+
+  it("24 y 25: ¡Feliz Navidad!", () => {
+    expect(temporadaActiva(bogota("2026-12-24T00:00:00"))).toBe("nochebuena");
+    expect(temporadaActiva(bogota("2026-12-25T23:59:59"))).toBe("nochebuena");
+  });
+
+  it("del 26 al 30 no hay nada", () => {
     expect(temporadaActiva(bogota("2026-12-26T00:00:00"))).toBeNull();
+    expect(temporadaActiva(bogota("2026-12-30T23:59:59"))).toBeNull();
+  });
+
+  it("31 de diciembre y 1 de enero: ¡Feliz 2027!, y el 2 ya no", () => {
+    expect(temporadaActiva(bogota("2026-12-31T00:00:00"))).toBe("ano_nuevo");
+    expect(temporadaActiva(bogota("2027-01-01T23:59:59"))).toBe("ano_nuevo");
+    expect(temporadaActiva(bogota("2027-01-02T00:00:00"))).toBeNull();
   });
 });
 
@@ -58,9 +79,9 @@ describe("entre temporadas y otros años", () => {
   });
 
   it("usa la fecha de Bogotá aunque el servidor ya esté en el día siguiente en UTC", () => {
-    // 25 de diciembre 21:00 en Bogotá ya es 26 de diciembre 02:00 UTC: sigue activa.
-    expect(temporadaActiva(Date.UTC(2026, 11, 26, 2, 0, 0))).toBe("navidad");
-    // 6 de diciembre 22:00 en Bogotá ya es 7 de diciembre 03:00 UTC: todavía no.
-    expect(temporadaActiva(Date.UTC(2026, 11, 7, 3, 0, 0))).toBeNull();
+    // 25 de diciembre 21:00 en Bogotá ya es 26 de diciembre 02:00 UTC: sigue la Nochebuena.
+    expect(temporadaActiva(Date.UTC(2026, 11, 26, 2, 0, 0))).toBe("nochebuena");
+    // 6 de diciembre 22:00 en Bogotá ya es 7 de diciembre 03:00 UTC: todavía no son las velitas.
+    expect(temporadaActiva(Date.UTC(2026, 11, 7, 3, 0, 0))).toBe("diciembre");
   });
 });

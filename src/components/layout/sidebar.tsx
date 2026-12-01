@@ -21,6 +21,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
+import { LogoMascota } from "@/components/marketing/logo-mascota";
 
 // `built: false` items don't exist yet regardless of plan.
 // `moduleKey` items are gated by the workspace's plan (plan_modules);
@@ -94,12 +95,9 @@ export function Sidebar({
     >
       {/* Marca */}
       <div className={`flex items-center gap-[10px] px-1 ${e ? "lg:flex-col lg:gap-3 lg:px-0" : ""}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/logo.png"
-          alt=""
-          aria-hidden
-          className="h-9 w-9 shrink-0 rounded-[10px] shadow-[0_4px_14px_rgba(27,168,74,0.28)] ring-1 ring-white/10 transition-transform duration-300 hover:scale-105"
+        <LogoMascota
+          className="h-9 w-9 transition-transform duration-300 hover:scale-105"
+          imgClassName="rounded-[10px] shadow-[0_4px_14px_rgba(27,168,74,0.28)] ring-1 ring-white/10"
         />
         <div className={`min-w-0 leading-none ${soloAbierto}`}>
           <span className="block whitespace-nowrap font-dash-display text-[16px] font-bold tracking-[-.2px] text-foreground">ByBluee</span>

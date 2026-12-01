@@ -1,30 +1,97 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { esTemporada, temporadaActiva, type IdTemporada } from "@/lib/temporadas/temporadas";
+import { useTemporada } from "@/components/layout/usar-temporada";
 
-/** La etiqueta se vuelve a evaluar cada minuto: aparece y se quita sola, sin recargar. */
-function suscribir(avisar: () => void) {
-  const t = setInterval(avisar, 60_000);
-  return () => clearInterval(t);
-}
-
-function activaAhora(): IdTemporada | null {
-  // `?vista=halloween` o `?vista=navidad` dejan ver la etiqueta antes de la fecha (solo en el navegador).
-  if (typeof window !== "undefined") {
-    const forzada = new URLSearchParams(window.location.search).get("vista");
-    if (esTemporada(forzada)) return forzada;
-  }
-  return temporadaActiva();
-}
-
-/** Etiqueta de temporada junto a "ByBluee": Halloween (calabaza + murcielago), Navidad (gorro + copos) u Ofertas (etiqueta de precio). */
+/**
+ * Etiqueta de temporada junto al titulo: Halloween, Ofertas y las de diciembre
+ * 2026 (Diciembre, Noche de velitas, Navidad, ¡Feliz Navidad! y ¡Feliz 2027!).
+ * En diciembre el logo de la mascota tambien cambia (LogoMascota).
+ */
 export function EtiquetaDeTemporada() {
-  const temporada = useSyncExternalStore(suscribir, activaAhora, () => temporadaActiva());
+  const temporada = useTemporada();
   if (temporada === "halloween") return <Halloween />;
   if (temporada === "navidad") return <Navidad />;
   if (temporada === "ofertas") return <Ofertas />;
+  if (temporada === "diciembre") return <Diciembre />;
+  if (temporada === "velitas") return <Velitas />;
+  if (temporada === "nochebuena") return <Nochebuena />;
+  if (temporada === "ano_nuevo") return <AnoNuevo />;
   return null;
+}
+
+const CHIP = "relative flex h-[21px] shrink-0 items-center gap-[4px] rounded-full border py-0 pl-[4px] pr-2 text-[10.4px] font-extrabold leading-none";
+
+function Diciembre() {
+  return (
+    <span className={`${CHIP} border-[#a3e635] bg-[#0f3d24] text-[#ecfdf5]`} title="¡Llegó diciembre!">
+      <svg width="14" height="17" viewBox="0 0 60 80" aria-hidden>
+        <path d="M30 6 L48 32 L40 32 L54 52 L44 52 L58 70 L2 70 L16 52 L6 52 L20 32 L12 32Z" fill="#22c55e" />
+        <rect x="25" y="70" width="10" height="8" fill="#a16207" />
+        <path d="M30 0 L32 5 L37 5 L33 8 L34.5 13 L30 10 L25.5 13 L27 8 L23 5 L28 5Z" fill="#ffc233" />
+        <circle cx="24" cy="30" r="4" fill="#ff4d5e" />
+        <circle cx="36" cy="46" r="4" fill="#4dc3ff" />
+        <circle cx="22" cy="60" r="4" fill="#ffc233" />
+      </svg>
+      Diciembre
+      <span className="flex gap-[2px]" aria-hidden>
+        {["#ff4d5e", "#ffc233", "#4dc3ff"].map((c, i) => (
+          <i key={c} className="marca-titilar h-[5px] w-[5px] rounded-full" style={{ background: c, boxShadow: `0 0 5px ${c}`, animationDelay: `${i * 0.3}s` }} />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function Velitas() {
+  return (
+    <span className={`${CHIP} border-[#ffb547] bg-[#3b2406] text-[#ffe6b3]`} title="¡Feliz noche de velitas!">
+      <svg width="14" height="16" viewBox="0 0 40 60" aria-hidden>
+        <circle cx="20" cy="14" r="13" fill="#ffb547" opacity=".4" className="marca-titilar" />
+        <path d="M20 3 C26 11 26 17 20 21 C14 17 14 11 20 3Z" fill="#ffb547" />
+        <rect x="13" y="24" width="14" height="32" rx="3" fill="#fff8e8" />
+      </svg>
+      Noche de velitas
+    </span>
+  );
+}
+
+function Nochebuena() {
+  return (
+    <span className={`${CHIP} border-[#ffc233] bg-[#5c0f17] text-[#fff4d6]`} title="¡Feliz Navidad!">
+      <svg width="15" height="15" viewBox="-12 -12 24 24" aria-hidden>
+        <path d="M0 -11 L3 -3 L11 -3 L4.5 2 L7 10 L0 5 L-7 10 L-4.5 2 L-11 -3 L-3 -3Z" fill="#ffc233" />
+      </svg>
+      ¡Feliz Navidad!
+      <svg width="12" height="12" viewBox="0 0 60 60" aria-hidden>
+        <rect x="6" y="22" width="48" height="34" rx="5" fill="#22c55e" />
+        <rect x="2" y="14" width="56" height="12" rx="4" fill="#4ade80" />
+        <rect x="26" y="14" width="8" height="42" fill="#a3e635" />
+      </svg>
+    </span>
+  );
+}
+
+function AnoNuevo() {
+  return (
+    <span className={`${CHIP} border-[#a3e635] bg-[#0b2a1e] text-[#ecfdf5]`} title="¡Feliz 2027!">
+      <svg width="15" height="15" viewBox="-12 -12 24 24" aria-hidden>
+        <g stroke="#ffc233" strokeWidth="2" strokeLinecap="round">
+          <line x1="0" y1="-10" x2="0" y2="-5" />
+          <line x1="0" y1="10" x2="0" y2="5" />
+          <line x1="-10" y1="0" x2="-5" y2="0" />
+          <line x1="10" y1="0" x2="5" y2="0" />
+        </g>
+        <g stroke="#a3e635" strokeWidth="2" strokeLinecap="round">
+          <line x1="-7" y1="-7" x2="-4" y2="-4" />
+          <line x1="7" y1="7" x2="4" y2="4" />
+          <line x1="7" y1="-7" x2="4" y2="-4" />
+          <line x1="-7" y1="7" x2="-4" y2="4" />
+        </g>
+      </svg>
+      ¡Feliz 2027!
+      <span className="marca-titilar text-[#a3e635]" aria-hidden>✦</span>
+    </span>
+  );
 }
 
 function Halloween() {
