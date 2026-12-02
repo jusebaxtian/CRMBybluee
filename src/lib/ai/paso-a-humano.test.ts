@@ -16,7 +16,8 @@ describe("clientePideReunion", () => {
     expect(clientePideReunion("https://us02web.zoom.us/j/123")).toBe(true);
     expect(clientePideReunion("me pueden hacer una videollamada?")).toBe(true);
     expect(clientePideReunion("llámame mañana")).toBe(true);
-    expect(clientePideReunion("quiero una demo en vivo")).toBe(true);
+    // Las demos ya no pasan a una persona: Juanes responde que no hay demos y manda el video.
+    expect(clientePideReunion("quiero una demo en vivo")).toBe(false);
   });
 
   it("no confunde preguntas normales", () => {

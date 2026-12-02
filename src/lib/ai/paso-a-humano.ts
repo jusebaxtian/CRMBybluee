@@ -15,12 +15,11 @@ const PIDE_REUNION = [
   /\bllamada\b/i,
   /\bll[aá]m(ame|enme|arme|arnos|ennos)\b/i,
   /\bagend(ar|amos|emos|a(r)?me)\b/i,
-  // "demo" sola no: hay un plan DEMO y preguntar por la cuenta demo no es pedir reunion.
-  /\bdemo\s+en\s+vivo\b/i,
-  /\bdemostraci[oó]n\b/i,
+  // Las demos no pasan a una persona (2 dic 2026): Bybluee no da demos y Juanes
+  // responde con el video de como funciona.
 ];
 
-/** El cliente pide una reunion, llamada o demo, o manda un enlace para unirse a una. */
+/** El cliente pide una reunion o llamada, o manda un enlace para unirse a una. */
 export function clientePideReunion(texto: string): boolean {
   if (ENLACE_DE_REUNION.test(texto)) return true;
   return PIDE_REUNION.some((p) => p.test(texto));
