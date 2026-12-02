@@ -397,3 +397,7 @@ select option {
 @keyframes marca-titilar { 50% { opacity: 0.35; } }
 .marca-titilar { animation: marca-titilar 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .marca-titilar { animation: none !important; } }
+/* En celulares y tablets las luces quedan encendidas pero quietas (2 dic 2026):
+   titilar sin parar obligaba a redibujar todo el tiempo y escribir en el chat se
+   sentia lento. */
+@media (hover: none), (pointer: coarse) { .marca-titilar { animation: none !important; } }

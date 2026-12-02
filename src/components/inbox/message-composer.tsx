@@ -1,6 +1,9 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+
+/** El navegador hace crecer el cuadro de texto con su contenido sin medirlo en cada tecla. */
+const CRECE_SOLO = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
 import { Send, Paperclip, Mic, Square, X, Check, Play, Pause, RotateCcw, Reply, AlertCircle, ArrowLeftRight, FileText } from "lucide-react";
 import { sendMessage, sendChatMedia } from "@/app/actions/whatsapp";
 import type { OptimisticMessage } from "@/components/inbox/chat-pane";
@@ -225,6 +228,10 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
   // max-h-40 en las clases; a partir de ahi hace scroll en vez de empujar el
   // chat hacia arriba.
   function autoGrow(e: React.FormEvent<HTMLTextAreaElement>) {
+    // 2 dic 2026: donde el navegador ya hace crecer el cuadro solo (field-sizing),
+    // no se mide en cada tecla: medir obligaba a recalcular todo el chat y en el
+    // celular escribir se sentia lento.
+    if (CRECE_SOLO) return;
     const el = e.currentTarget;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
@@ -591,7 +598,7 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
           onKeyDown={handleKeyDown}
           // 16px min font size on mobile — anything smaller makes iOS/Android
           // auto-zoom the page on focus, which pushes the send button off-screen.
-          className="min-h-9 max-h-40 min-w-0 flex-1 resize-none overflow-y-auto rounded-lg border border-border bg-background px-2.5 py-2 text-base leading-5 text-foreground outline-none focus:border-primary sm:min-h-10 sm:px-3 sm:text-sm"
+          className="min-h-9 max-h-40 min-w-0 flex-1 resize-none overflow-y-auto [field-sizing:content] rounded-lg border border-border bg-background px-2.5 py-2 text-base leading-5 text-foreground outline-none focus:border-primary sm:min-h-10 sm:px-3 sm:text-sm"
         />
         <button
           type="submit"
