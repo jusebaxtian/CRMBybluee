@@ -58,7 +58,7 @@ function Logo({ tam = 36 }: { tam?: number }) {
     <span className="flex items-center gap-2.5">
       <LogoMascota src="/marca/logo-cara-192.png" alt="Bybluee" style={{ width: tam, height: tam }} imgClassName="rounded-[11px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_6px_18px_rgba(34,197,94,0.25)]" />
       <span className="whitespace-nowrap font-dash-display text-lg font-bold tracking-[-.01em] text-foreground">
-        Bybluee <span className="text-[#22C55E]">CRM</span>
+        Bybluee <span className="text-[#22C55E] max-[420px]:hidden">CRM</span>
       </span>
     </span>
   );
@@ -95,8 +95,12 @@ export default async function Home() {
             <a href="#faq" className="hover:text-foreground">Preguntas</a>
           </nav>
           <div className="flex gap-2">
-            <Link href="/login" className="hidden items-center rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-[#22C55E] sm:inline-flex">Iniciar sesión</Link>
-            <Link href="/signup" className={`${BTN} whitespace-nowrap px-4 py-2.5 max-sm:px-3.5 max-sm:py-2 max-sm:text-[13px]`}>Crear cuenta</Link>
+            {/* En el celular tambien se puede entrar (2 dic 2026): antes el boton se ocultaba. */}
+            <Link href="/login" className="inline-flex items-center whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-[#22C55E] max-sm:px-3 max-sm:py-2 max-sm:text-[13px]">
+              <span className="sm:hidden">Entrar</span>
+              <span className="hidden sm:inline">Iniciar sesión</span>
+            </Link>
+            <Link href="/signup" className={`${BTN} whitespace-nowrap px-4 py-2.5 max-sm:px-3 max-sm:py-2 max-sm:text-[13px]`}>Crear cuenta</Link>
           </div>
         </div>
       </header>
