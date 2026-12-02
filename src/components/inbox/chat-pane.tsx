@@ -31,6 +31,25 @@ export type OptimisticMessage = {
 
 type ApprovedTemplate = { id: string; meta_template_name: string; language: string; body_text: string | null };
 
+/** Margen entre el reloj del navegador y el del servidor al comparar horas. */
+const MARGEN_RELOJ_MS = 2 * 60 * 1000;
+
+/**
+ * ¿Ya llego del servidor el mensaje real de esta copia local? Mismo tipo, y
+ * para texto el mismo contenido, guardado despues de que se escribio (con margen
+ * por la diferencia de relojes).
+ */
+export function yaLlegoElReal(copia: OptimisticMessage, reales: OptimisticMessage[]): boolean {
+  const desde = Date.parse(copia.created_at) - MARGEN_RELOJ_MS;
+  return reales.some(
+    (m) =>
+      m.direction === "out" &&
+      m.message_type === copia.message_type &&
+      (copia.message_type !== "text" || (m.body ?? "").trim() === (copia.body ?? "").trim()) &&
+      Date.parse(m.created_at) >= desde
+  );
+}
+
 export function ChatPane({
   conversationId,
   contactId,
@@ -85,7 +104,12 @@ export function ChatPane({
     void cerrarAvisoDelChat(conversationId);
   }, [conversationId, messages.length]);
 
-  const combined = [...messages, ...pending];
+  // 2 dic 2026: el efecto de arriba solo limpia cuando cambia la CANTIDAD de
+  // mensajes, pero el chat carga una ventana de los mas recientes: en un chat
+  // largo, al llegar uno nuevo sale el mas viejo, la cantidad no cambia y la
+  // copia local quedaba pegada (se veia el mensaje doble, con el reloj). Ahora
+  // la copia se esconde en cuanto su mensaje real ya esta en la lista.
+  const combined = [...messages, ...pending.filter((p) => !yaLlegoElReal(p, messages))];
 
   // WhatsApp only allows free-form messages within 24h of the contact's last
   // inbound message — derived from the live message list so it updates the
