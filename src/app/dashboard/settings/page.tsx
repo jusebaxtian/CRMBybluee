@@ -20,7 +20,7 @@ import { LIMITE_POR_DEFECTO } from "@/lib/api-publica/autenticar";
 import { cargarPanelApi } from "@/lib/api-publica/panel";
 import { WhatsAppApiPanel } from "@/components/whatsapp/whatsapp-api-panel";
 import { AgentesPorLinea, type AgenteFila } from "@/components/ai-agent/agentes-por-linea";
-import { CtwaDatasetForm } from "@/components/whatsapp/ctwa-dataset-form";
+import { CtwaDatasetForm, type CompraEnviada } from "@/components/whatsapp/ctwa-dataset-form";
 import { limiteDeNumeros } from "@/lib/whatsapp/limite-numeros";
 import { limiteDeAgentes } from "@/lib/agentes/limite-agentes";
 import { noSePuedeUsar } from "@/lib/whatsapp/limite-plantilla";
@@ -110,6 +110,22 @@ export default async function SettingsPage() {
     ? await supabase.from("workspaces").select("silencio_activo, silencio_inicio, silencio_fin").eq("id", workspaceId).maybeSingle()
     : { data: null };
 
+  // Compras reportadas a Meta (0197): las ultimas 5 de cada linea, con su estado.
+  const { data: comprasMeta } = accounts.length
+    ? await supabase
+        .from("meta_compras_enviadas")
+        .select("id, whatsapp_account_id, estado, detalle, valor_cents, created_at")
+        .in("whatsapp_account_id", accounts.map((a) => a.id))
+        .order("created_at", { ascending: false })
+        .limit(60)
+    : { data: [] };
+  const comprasPorLinea = new Map<string, CompraEnviada[]>();
+  for (const c of comprasMeta ?? []) {
+    const lista = comprasPorLinea.get(c.whatsapp_account_id as string) ?? [];
+    if (lista.length < 5) lista.push(c as unknown as CompraEnviada);
+    comprasPorLinea.set(c.whatsapp_account_id as string, lista);
+  }
+
   const whatsappSection = (
     <div className="flex flex-col gap-5">
       <HorarioSilencio
@@ -123,7 +139,13 @@ export default async function SettingsPage() {
       {accounts
         .filter((a) => a.status !== "frozen")
         .map((a) => (
-          <CtwaDatasetForm key={a.id} accountId={a.id} datasetId={a.ctwa_dataset_id ?? ""} />
+          <CtwaDatasetForm
+            key={a.id}
+            accountId={a.id}
+            datasetId={a.ctwa_dataset_id ?? ""}
+            linea={a.label || a.display_phone_number}
+            compras={comprasPorLinea.get(a.id) ?? []}
+          />
         ))}
     </div>
   );

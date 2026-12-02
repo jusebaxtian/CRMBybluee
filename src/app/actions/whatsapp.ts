@@ -685,6 +685,29 @@ export async function sendTemplateToConversation(input: {
   return { success: true as const };
 }
 
+/**
+ * Configuracion > "Reportar compras a Meta Ads": busca (o crea) en Meta el
+ * conjunto de datos vinculado a la cuenta de WhatsApp de esta linea (0197).
+ * Ya no se pega a mano: uno no vinculado a la cuenta de WhatsApp no sirve.
+ */
+export async function conectarComprasMeta(accountId: string) {
+  const ctx = await requireWorkspace();
+  if ("error" in ctx) return { error: ctx.error };
+  const { supabase, workspaceId } = ctx;
+  const { data: cuenta } = await supabase
+    .from("whatsapp_accounts")
+    .select("id, waba_id, access_token, ctwa_dataset_id")
+    .eq("id", accountId)
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+  if (!cuenta?.waba_id || !cuenta.access_token) return { error: "Esta línea no está conectada a WhatsApp." };
+  const { conjuntoDeDatosDe } = await import("@/lib/meta/conversions");
+  const r = await conjuntoDeDatosDe(cuenta as { id: string; waba_id: string; access_token: string; ctwa_dataset_id: string | null });
+  if ("error" in r) return { error: `Meta no permitió conectar: ${r.error}` };
+  revalidatePath("/dashboard/settings");
+  return { success: true as const, datasetId: r.id };
+}
+
 // The Dataset ID from Events Manager that Click-to-WhatsApp Conversions API
 // events get sent to — see src/lib/meta/conversions.ts for where it's used.
 export async function saveCtwaDatasetId(datasetId: string, accountId: string) {

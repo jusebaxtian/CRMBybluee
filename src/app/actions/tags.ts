@@ -34,7 +34,7 @@ export async function createTag(_prevState: unknown, formData: FormData) {
 
 export async function updateTag(
   tagId: string,
-  input: { name: string; color: string; excludesFollowups: boolean; marksPurchase?: boolean }
+  input: { name: string; color: string; excludesFollowups: boolean; marksPurchase?: boolean; valorCompra?: number | null }
 ) {
   const name = input.name.trim();
   const color = input.color.trim();
@@ -51,6 +51,10 @@ export async function updateTag(
       color,
       excludes_followups: input.excludesFollowups,
       ...(input.marksPurchase !== undefined ? { marks_purchase: input.marksPurchase } : {}),
+      // Valor de la venta que se le reporta a Meta con la compra (0197), en pesos.
+      ...(input.valorCompra !== undefined
+        ? { valor_compra_cents: input.valorCompra && input.valorCompra > 0 ? Math.round(input.valorCompra * 100) : null }
+        : {}),
     })
     .eq("id", tagId)
     .eq("workspace_id", workspaceId);

@@ -14,7 +14,7 @@ export default async function TagsPage() {
 
   const { data: tags } = await supabase
     .from("tags")
-    .select("id, name, color, excludes_followups, marks_purchase, contact_tags(count)")
+    .select("id, name, color, excludes_followups, marks_purchase, valor_compra_cents, contact_tags(count)")
     .eq("workspace_id", workspaceId ?? "")
     .order("name");
 
@@ -82,6 +82,7 @@ export default async function TagsPage() {
                     tagColor={tag.color}
                     excludesFollowups={tag.excludes_followups}
                     marksPurchase={tag.marks_purchase}
+                    valorCompraCents={(tag.valor_compra_cents as number | null) ?? null}
                   />
                   <DeleteTagButton tagId={tag.id} tagName={tag.name} contactCount={contactCount} />
                 </div>
