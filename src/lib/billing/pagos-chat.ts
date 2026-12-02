@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addBillingCycle } from "@/lib/billing/cycle";
 import { SUPABASE_URL } from "@/lib/supabase/config";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 /**
  * Pagos registrados por soporte desde el chat (ver migracion 0105).
@@ -22,7 +23,7 @@ export async function copiarComprobante(admin: SupabaseClient, mediaUrl: string 
   const { data, error } = await admin.storage.from("chat-media").download(ruta);
   if (error || !data) return null;
   const nombre = ruta.split("/").pop() ?? "comprobante";
-  const destino = `soporte/${Date.now()}-${nombre}`;
+  const destino = `soporte/${Date.now()}-${nombreParaRuta(nombre)}`;
   const { error: errSubida } = await admin.storage
     .from("payment-proofs")
     .upload(destino, data, { contentType: data.type || undefined });

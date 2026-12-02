@@ -6,6 +6,7 @@ import { validateMediaMime, validateMediaSize, type MediaKind } from "@/lib/what
 import { transcodeVideoToH264 } from "@/lib/whatsapp/video-transcode";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { NO_WORKSPACE_ERROR } from "@/lib/auth/with-workspace";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 const mediaKindByActionType: Record<string, MediaKind> = {
   send_image: "image",
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
 
     const admin = createAdminClient();
     const filename = file.name.replace(/\.[^.]+$/, "") + ".mp4";
-    const path = `${workspaceId}/automations/${Date.now()}-${filename}`;
+    const path = `${workspaceId}/automations/${Date.now()}-${nombreParaRuta(filename)}`;
 
     const { error } = await admin.storage
       .from("chat-media")
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const path = `${workspaceId}/automations/${Date.now()}-${file.name}`;
+  const path = `${workspaceId}/automations/${Date.now()}-${nombreParaRuta(file.name)}`;
 
   const { error } = await admin.storage
     .from("chat-media")

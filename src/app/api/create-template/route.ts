@@ -15,6 +15,7 @@ import { NO_WORKSPACE_ERROR } from "@/lib/auth/with-workspace";
 import { CATEGORIA_PLANTILLA_POR_DEFECTO } from "@/lib/templates/defaults";
 import { wabasDelEspacio } from "@/lib/whatsapp/wabas";
 import { validarPlantilla } from "@/lib/templates/validar-creacion";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 // Plain REST endpoint (not a Server Action) so the client can submit via
 // XMLHttpRequest and get real upload progress for the header file — fetch/
@@ -180,7 +181,7 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createAdminClient();
-    const path = `${workspaceId}/templates/${Date.now()}-${storedFilename}`;
+    const path = `${workspaceId}/templates/${Date.now()}-${nombreParaRuta(storedFilename)}`;
     const { error: uploadError } = await admin.storage
       .from("chat-media")
       .upload(path, buffer, { contentType });

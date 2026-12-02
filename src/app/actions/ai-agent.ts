@@ -9,6 +9,7 @@ import { mediaKindFromMime, validateMediaFile } from "@/lib/whatsapp/media-limit
 import { toPublicUrl } from "@/lib/supabase/config";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { MODELO_POR_DEFECTO, errorDeFormatoDeLlave, errorDeLlaveHeredada, mensajeDeErrorDeProveedor } from "@/lib/ai/llave";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 const defaultModel = MODELO_POR_DEFECTO;
 
@@ -318,7 +319,7 @@ export async function addAiAgentMedia(_prevState: unknown, formData: FormData) {
     if (!vendedor?.workspace_id) return { error: "El agente vendedor no existe." };
     workspaceId = vendedor.workspace_id as string;
   }
-  const path = `${workspaceId}/ai-agent-media/${Date.now()}-${file.name}`;
+  const path = `${workspaceId}/ai-agent-media/${Date.now()}-${nombreParaRuta(file.name)}`;
   const { error: uploadError } = await admin.storage
     .from("chat-media")
     .upload(path, file, { contentType: file.type });
@@ -380,7 +381,7 @@ export async function editAiAgentMedia(_prevState: unknown, formData: FormData) 
     if (validationError) return { error: validationError };
 
     const admin = createAdminClient();
-    const path = `${workspaceId}/ai-agent-media/${Date.now()}-${file.name}`;
+    const path = `${workspaceId}/ai-agent-media/${Date.now()}-${nombreParaRuta(file.name)}`;
     const { error: uploadError } = await admin.storage
       .from("chat-media")
       .upload(path, file, { contentType: file.type });

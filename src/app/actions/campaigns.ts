@@ -10,6 +10,7 @@ import { startCampaignSend } from "@/lib/campaigns/send";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { esEtapa } from "@/lib/leads/etapas";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 function readAudienceParams(formData: FormData, sendType: "template" | "free_text"): AudienceParams {
   return {
@@ -62,7 +63,7 @@ export async function uploadCampaignMedia(formData: FormData) {
   if (sizeError) return { error: sizeError };
 
   const admin = createAdminClient();
-  const path = `${workspaceId}/campaigns/${Date.now()}-${file.name}`;
+  const path = `${workspaceId}/campaigns/${Date.now()}-${nombreParaRuta(file.name)}`;
 
   const { error } = await admin.storage.from("chat-media").upload(path, file, { contentType: file.type });
   if (error) return { error: error.message };

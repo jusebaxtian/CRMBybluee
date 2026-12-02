@@ -9,6 +9,7 @@ import { generateBoldIntegritySignature, getBoldTransactionStatus } from "@/lib/
 import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { esSoporteDelEquipo } from "@/lib/workspace";
 import { activarPorPago } from "@/lib/billing/activar";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 /**
  * El plan que se va a cobrar, con su precio SACADO DE LA BASE.
@@ -199,7 +200,7 @@ export async function uploadPaymentProof(formData: FormData) {
   if (!amountCents || amountCents <= 0) return { error: "Ingresa el monto pagado." };
 
   const admin = createAdminClient();
-  const path = `${workspaceId}/${Date.now()}-${file.name}`;
+  const path = `${workspaceId}/${Date.now()}-${nombreParaRuta(file.name)}`;
 
   const { error: uploadError } = await admin.storage
     .from("payment-proofs")

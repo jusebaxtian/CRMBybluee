@@ -7,6 +7,7 @@ import { validateMediaMime, validateMediaSize } from "@/lib/whatsapp/media-limit
 import { transcodeVideoToH264 } from "@/lib/whatsapp/video-transcode";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { NO_WORKSPACE_ERROR } from "@/lib/auth/with-workspace";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 // Plain REST endpoint (not a Server Action) so the client can upload via
 // XMLHttpRequest and get real upload progress — fetch/Server Actions don't
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
       if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
-    const path = `${workspaceId}/templates/${Date.now()}-${storedFilename}`;
+    const path = `${workspaceId}/templates/${Date.now()}-${nombreParaRuta(storedFilename)}`;
     const { error: uploadError } = await admin.storage
       .from("chat-media")
       .upload(path, uploadBody, { contentType });

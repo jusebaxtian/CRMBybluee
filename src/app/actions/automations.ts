@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { runActionsForAutomation } from "@/lib/automations/engine";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 type ActionInput = {
   action_type:
@@ -70,7 +71,7 @@ export async function uploadAutomationActionMedia(formData: FormData) {
   if (!file || file.size === 0) return { error: "Selecciona un archivo." };
 
   const admin = createAdminClient();
-  const path = `${workspaceId}/automations/${Date.now()}-${file.name}`;
+  const path = `${workspaceId}/automations/${Date.now()}-${nombreParaRuta(file.name)}`;
 
   const { error } = await admin.storage
     .from("chat-media")

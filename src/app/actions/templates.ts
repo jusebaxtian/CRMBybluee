@@ -8,6 +8,7 @@ import { toPublicUrl } from "@/lib/supabase/config";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { wabasDelEspacio } from "@/lib/whatsapp/wabas";
 import { cuantasVariables, type VariableDePlantilla } from "@/lib/contactos/variables";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 export async function syncTemplates() {
   const ctx = await requireWorkspace();
@@ -133,7 +134,7 @@ export async function setTemplateHeaderMedia(templateId: string, formData: FormD
   if (validationError) return { error: validationError };
 
   const admin = createAdminClient();
-  const path = `${workspaceId}/templates/${Date.now()}-${file.name}`;
+  const path = `${workspaceId}/templates/${Date.now()}-${nombreParaRuta(file.name)}`;
   const { error: uploadError } = await admin.storage
     .from("chat-media")
     .upload(path, file, { contentType: file.type });

@@ -35,6 +35,7 @@ import { recordOutboundMessage } from "@/lib/messaging/record";
 import { enviarPlantillaAlChat } from "@/lib/whatsapp/enviar-plantilla";
 import { limiteDeNumeros } from "@/lib/whatsapp/limite-numeros";
 import { noSePuedeUsar, motivoDelExceso } from "@/lib/whatsapp/limite-plantilla";
+import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 
 const execFileAsync = promisify(execFile);
 
@@ -481,7 +482,7 @@ export async function sendChatMedia(formData: FormData) {
   }
 
   const admin = createAdminClient();
-  const storagePath = `${conversation.workspace_id}/${conversationId}/${Date.now()}-${uploadFilename}`;
+  const storagePath = `${conversation.workspace_id}/${conversationId}/${Date.now()}-${nombreParaRuta(uploadFilename)}`;
 
   // Every media type is sent by uploaded media id, not by link — link-based
   // sends make Meta fetch the file back from our own storage over HTTP, and
