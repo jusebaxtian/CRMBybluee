@@ -42,18 +42,37 @@ export function InboxShell({
     const ajustar = () => {
       if (window.innerWidth >= ANCHO_ESCRITORIO) {
         el.style.height = "";
+        el.style.position = "";
+        el.style.transform = "";
         return;
       }
-      const visible = window.visualViewport?.height ?? window.innerHeight;
+      const vv = window.visualViewport;
+      const visible = vv?.height ?? window.innerHeight;
+      if (conversationOpen) {
+        // Como WhatsApp: el chat es una pantalla fija del tamano de lo que se ve. Al abrir
+        // el teclado el iPhone mueve la pagina; aqui el chat sigue a la pantalla visible
+        // (su alto y su desplazamiento) y el cuadro para escribir queda pegado al teclado.
+        el.style.position = "fixed";
+        el.style.left = "0";
+        el.style.top = "0";
+        el.style.width = "100%";
+        el.style.zIndex = "45";
+        const alto = `${Math.floor(visible)}px`;
+        if (el.style.height !== alto) el.style.height = alto;
+        el.style.transform = `translateY(${Math.round(vv?.offsetTop ?? 0)}px)`;
+        return;
+      }
+      el.style.position = "";
+      el.style.transform = "";
       const arriba = el.getBoundingClientRect().top + window.scrollY;
-      const reserva = conversationOpen ? 0 : BARRA_INFERIOR_PX;
-      const alto = `${Math.max(280, Math.floor(visible - arriba - reserva))}px`;
+      const alto = `${Math.max(280, Math.floor(visible - arriba - BARRA_INFERIOR_PX))}px`;
       if (el.style.height !== alto) el.style.height = alto;
     };
     ajustar();
     window.addEventListener("resize", ajustar);
     window.addEventListener("orientationchange", ajustar);
     window.visualViewport?.addEventListener("resize", ajustar);
+    window.visualViewport?.addEventListener("scroll", ajustar);
     // Si algo cambia ARRIBA del chat (un aviso que aparece, la barra de temporada, la
     // franja de la hora), se vuelve a medir. La pagina mantiene su alto aunque el
     // contenido crezca, asi que no basta con vigilar el body: se vigilan los bloques
@@ -88,10 +107,14 @@ export function InboxShell({
       window.removeEventListener("resize", ajustar);
       window.removeEventListener("orientationchange", ajustar);
       window.visualViewport?.removeEventListener("resize", ajustar);
+      window.visualViewport?.removeEventListener("scroll", ajustar);
       tamano?.disconnect();
       cambiosArriba?.disconnect();
       cambios?.disconnect();
       el.style.height = "";
+      el.style.position = "";
+      el.style.transform = "";
+      el.style.zIndex = "";
     };
   }, [conversationOpen]);
 
@@ -99,7 +122,7 @@ export function InboxShell({
     // Con un chat abierto en el celular se quita el relleno de abajo de la pagina
     // (pb-20 era para la barra inferior, que ahi esta oculta): sin el, la pagina no
     // se puede deslizar y el chat queda quieto en la pantalla.
-    <div ref={raiz} className={`flex w-full ${heightClass} ${conversationOpen ? "-mb-20 lg:mb-0" : ""}`}>
+    <div ref={raiz} className={`flex w-full bg-background ${heightClass} ${conversationOpen ? "-mb-20 lg:mb-0" : ""}`}>
       <div className={`${conversationOpen ? "hidden lg:flex" : "flex"} w-full lg:w-auto`}>
         {list}
       </div>
