@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getPhoneNumberStatus, sendTemplateMessage } from "@/lib/whatsapp/graph";
 import { abrirConversacion } from "@/lib/whatsapp/conversacion";
 import { recordOutboundMessage } from "@/lib/messaging/record";
+import { telefonosDeEspacios, type EspacioConTelefono } from "@/lib/billing/telefonos-del-espacio";
 import {
   ETAPAS,
   ETAPAS_APAGADAS_POR_DEFECTO,
@@ -86,7 +87,10 @@ export async function leerConfigFidelidad(admin: SupabaseClient = createAdminCli
 export type Decision = {
   workspaceId: string;
   negocio: string;
+  /** El primero de `telefonos` (el de registro si lo hay); "" si no hay ninguno. */
   telefono: string;
+  /** Todos a los que sale el aviso: registro, principal y adicionales del espacio. */
+  telefonos: string[];
   etapa: Etapa;
   /** Fecha de vencimiento (o de inicio, en las etapas que se cuentan desde ahi) a la que pertenece el aviso. */
   periodo: string;
@@ -162,21 +166,9 @@ export async function planificar(
     }
   }
 
-  // A quien le escribimos: si en el chat el espacio esta enlazado a mano a un
-  // contacto, a ese contacto y a nadie mas. El telefono del registro puede ser
-  // de otra persona (13 nov 2026: quien mando el enlace de pago de "Be Like
-  // Lina" recibia los avisos de vencimiento de esa cuenta).
-  const enlazados = [...new Set((espacios ?? []).map((e) => e.cliente_contact_id as string | null).filter(Boolean))] as string[];
-  const { data: contactosEnlazados } = enlazados.length
-    ? await admin.from("contacts").select("id, wa_id").in("id", enlazados)
-    : { data: [] as { id: string; wa_id: string }[] };
-  // Solo si es un numero: los contactos con usuario de WhatsApp ("CO.123...")
-  // no reciben plantillas por numero; ahi se sigue usando el del registro.
-  const waIdEnlazado = new Map(
-    (contactosEnlazados ?? [])
-      .filter((c) => /^\d{8,15}$/.test(c.wa_id as string))
-      .map((c) => [c.id as string, c.wa_id as string])
-  );
+  // A quien le escribimos: a todos los numeros del espacio (registro, principal
+  // y adicionales vinculados en el chat). Ver telefonos-del-espacio.ts.
+  const telefonosDe = await telefonosDeEspacios(admin, (espacios ?? []) as EspacioConTelefono[]);
 
   const { data: lista } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
   const usuarios = new Map((lista?.users ?? []).map((u) => [u.id, u]));
@@ -186,8 +178,8 @@ export async function planificar(
   const candidatos: Decision[] = [];
   for (const e of espacios ?? []) {
     if (e.id === espacioDelAdmin) continue;
-    const enlazado = e.cliente_contact_id ? waIdEnlazado.get(e.cliente_contact_id as string) : undefined;
-    const telefono = digitos(enlazado || e.phone_e164 || e.phone);
+    const telefonos = telefonosDe.get(e.id) ?? [];
+    const telefono = telefonos[0] ?? "";
     const usuario = usuarios.get(duenoDe.get(e.id) ?? "");
     const persona = (usuario?.user_metadata?.full_name as string | undefined) ?? null;
     const correo = usuario?.email ?? "";
@@ -229,6 +221,7 @@ export async function planificar(
         workspaceId: e.id,
         negocio: e.name,
         telefono,
+        telefonos,
         etapa,
         periodo,
         parametros: parametrosDe(etapa, { saludo, negocio: e.name, correo, vencimiento, hoy, diasDemo }),
@@ -249,7 +242,7 @@ export async function planificar(
   const enviadosHoy = filas.filter((p) => p.estado !== "fallido" && fechaBogota(new Date(p.creado_el)) === hoy).length;
 
   // Respuestas y estado de Meta de cada contacto, en la conversacion de la linea.
-  const telefonos = [...new Set(candidatos.map((c) => c.telefono).filter(Boolean))];
+  const telefonos = [...new Set(candidatos.flatMap((c) => c.telefonos))];
   const contactos = new Map<string, { id: string; noApto: boolean }>();
   const respuestas = new Map<string, Set<string>>();
   if (espacioDelAdmin && telefonos.length > 0) {
@@ -287,7 +280,15 @@ export async function planificar(
   // de conexion del mismo dia y no saldria ninguno de los dos.
   const decisiones = candidatos.map((c) => {
     const motivo = motivoParaOmitir(c, { config, hoy, previos: filas, contactos, respuestas, ahora });
-    return motivo ? { ...c, accion: motivo } : c;
+    if (motivo) return { ...c, accion: motivo };
+    // Lo que Meta marco como no apto para Marketing se respeta numero por
+    // numero: los demas del espacio si lo reciben.
+    if (c.etapa.categoria === "MARKETING") {
+      const aptos = c.telefonos.filter((t) => !contactos.get(t)?.noApto);
+      if (aptos.length === 0) return { ...c, accion: "No apta para Marketing (Meta)" };
+      return { ...c, telefonos: aptos, telefono: aptos[0] };
+    }
+    return c;
   });
   const ganadora = new Map<string, number>();
   decisiones.forEach((d, i) => {
@@ -332,13 +333,16 @@ function motivoParaOmitir(
     return "Falló hace poco; se reintenta luego";
   }
 
-  const contacto = ctx.contactos.get(c.telefono);
-  const dijo = contacto ? ctx.respuestas.get(contacto.id) : undefined;
+  // Lo que responda cualquiera de los numeros del espacio vale para la cuenta.
+  const dijo = new Set<string>();
+  for (const t of c.telefonos) {
+    const contacto = ctx.contactos.get(t);
+    for (const r of (contacto ? ctx.respuestas.get(contacto.id) : undefined) ?? []) dijo.add(r);
+  }
   // Pedir la baja o decir "voy a volver" frena lo que viene DESPUES del vencimiento.
   const despuesDeVencer = c.etapa.ancla === "vencimiento" && c.etapa.dia !== null && c.etapa.dia > 0;
-  if (despuesDeVencer && dijo?.has(RESPUESTA_BAJA)) return "Pidió la baja";
-  if (despuesDeVencer && dijo?.has(RESPUESTA_VOLVER)) return "Dijo que va a volver";
-  if (c.etapa.categoria === "MARKETING" && contacto?.noApto) return "No apta para Marketing (Meta)";
+  if (despuesDeVencer && dijo.has(RESPUESTA_BAJA)) return "Pidió la baja";
+  if (despuesDeVencer && dijo.has(RESPUESTA_VOLVER)) return "Dijo que va a volver";
   return null;
 }
 
@@ -499,29 +503,40 @@ async function correr(ahora: Date, pausaMs: number): Promise<ResumenDeCorrida | 
       continue;
     }
 
-    const destino = config.modo === "prueba" ? digitos(config.telefonoPrueba) : d.telefono;
+    // En prueba sale UNA vez, al telefono de prueba; en real, a cada numero del espacio.
+    const destinos = config.modo === "prueba" ? [digitos(config.telefonoPrueba)] : d.telefonos;
     // Plantilla nueva aun sin aprobar en Meta: sale la anterior de la etapa.
     if (d.etapa.respaldo && !(await aprobada(d.etapa.plantilla))) {
       d.etapa = { ...d.etapa, ...d.etapa.respaldo };
     }
-    try {
-      const r = await sendTemplateMessage(cuenta.phone_number_id, cuenta.access_token, destino, d.etapa.plantilla, "es", d.parametros);
-      const waMessageId = r.messages[0]?.id ?? null;
-      await admin
-        .from("fidelidad_envios")
-        .update({ estado: "enviado", wa_message_id: waMessageId, actualizado_el: new Date().toISOString() })
-        .eq("id", reserva.id);
-      resumen.enviados++;
-      if (config.modo === "real") await guardarEnElChat(admin, cuenta, d, destino, waMessageId, null);
-    } catch (err) {
-      const mensaje = recortar(err instanceof Error ? err.message : String(err));
-      await admin
-        .from("fidelidad_envios")
-        .update({ estado: "fallido", error: mensaje, actualizado_el: new Date().toISOString() })
-        .eq("id", reserva.id);
-      resumen.fallidos++;
-      if (config.modo === "real") await guardarEnElChat(admin, cuenta, d, destino, null, mensaje);
+    // Una sola reserva por espacio: cuenta como enviado si le llego a alguno.
+    let primerId: string | null = null;
+    let alguno = false;
+    const fallos: string[] = [];
+    for (const destino of destinos) {
+      try {
+        const r = await sendTemplateMessage(cuenta.phone_number_id, cuenta.access_token, destino, d.etapa.plantilla, "es", d.parametros);
+        const waMessageId = r.messages[0]?.id ?? null;
+        alguno = true;
+        primerId ??= waMessageId;
+        if (config.modo === "real") await guardarEnElChat(admin, cuenta, d, destino, waMessageId, null);
+      } catch (err) {
+        const mensaje = recortar(err instanceof Error ? err.message : String(err));
+        fallos.push(destinos.length > 1 ? `${destino}: ${mensaje}` : mensaje);
+        if (config.modo === "real") await guardarEnElChat(admin, cuenta, d, destino, null, mensaje);
+      }
     }
+    const errorTexto = fallos.length ? recortar(fallos.join(" | ")) : null;
+    await admin
+      .from("fidelidad_envios")
+      .update(
+        alguno
+          ? { estado: "enviado", wa_message_id: primerId, error: errorTexto, actualizado_el: new Date().toISOString() }
+          : { estado: "fallido", error: errorTexto, actualizado_el: new Date().toISOString() }
+      )
+      .eq("id", reserva.id);
+    if (alguno) resumen.enviados++;
+    else resumen.fallidos++;
   }
 
   if (resumen.enviados + resumen.fallidos > 0) {

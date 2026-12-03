@@ -180,6 +180,7 @@ describe("frenos", () => {
     workspaceId: `w${n}`,
     negocio: `Cliente ${n}`,
     telefono: "57300",
+    telefonos: ["57300"],
     etapa: ETAPAS.find((e) => e.clave === clave)!,
     periodo: "2026-10-10",
     parametros: [],

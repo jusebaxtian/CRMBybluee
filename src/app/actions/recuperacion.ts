@@ -21,6 +21,7 @@ import {
   telefonoTapado,
   veredictoDelCodigo,
 } from "@/lib/auth/recuperacion";
+import { telefonosDeEspacios } from "@/lib/billing/telefonos-del-espacio";
 
 /**
  * Recuperacion de contraseña por WhatsApp, solo para el dueño del espacio.
@@ -95,14 +96,20 @@ async function dueñoPorCorreo(correo: string) {
 
   const { data: espacio } = await admin
     .from("workspaces")
-    .select("id, phone_e164, phone")
+    .select("id, phone_e164, phone, cliente_contact_id")
     .eq("id", miembro.workspace_id)
     .maybeSingle();
+  if (!espacio) return null;
 
-  const telefono = espacio?.phone_e164 || (espacio?.phone ? `+${soloDigitos(espacio.phone)}` : null);
-  if (!espacio || !telefono) return null;
+  // El codigo sale a todos los numeros del espacio: el de registro, el
+  // principal y los adicionales vinculados en el chat (3 dic 2026).
+  const telefonos = (await telefonosDeEspacios(admin, [espacio])).get(espacio.id) ?? [];
+  // `telefono` es la llave de los codigos (limites y verificacion): el de
+  // registro como siempre, o el primero vinculado si no tiene.
+  const telefono = espacio.phone_e164 || (telefonos[0] ? `+${telefonos[0]}` : null);
+  if (!telefono) return null;
 
-  return { userId: usuario.id, workspaceId: espacio.id, telefono };
+  return { userId: usuario.id, workspaceId: espacio.id, telefono, telefonos };
 }
 
 /** Paso 1: manda el codigo al WhatsApp del espacio. */
@@ -177,26 +184,37 @@ export async function solicitarCodigo(
     return { error: "No pudimos generar el código. Intenta de nuevo.", valores: { email } };
   }
 
-  try {
-    await sendAuthenticationCode(
-      linea.phone_number_id,
-      linea.access_token,
-      soloDigitos(dueño.telefono),
-      ajuste.templateName,
-      ajuste.language,
-      codigo
-    );
-  } catch (err) {
-    // El codigo ya quedo guardado: no se borra a proposito, porque el mensaje
-    // puede haber salido y fallado despues. Caduca solo en 10 minutos.
-    console.error("recuperacion por whatsapp: falló el envío:", err);
+  // El mismo codigo a cada numero del espacio; basta con que llegue a uno.
+  const destinos = dueño.telefonos.length ? dueño.telefonos : [soloDigitos(dueño.telefono)];
+  const enviados: string[] = [];
+  for (const destino of destinos) {
+    try {
+      await sendAuthenticationCode(
+        linea.phone_number_id,
+        linea.access_token,
+        destino,
+        ajuste.templateName,
+        ajuste.language,
+        codigo
+      );
+      enviados.push(destino);
+    } catch (err) {
+      // El codigo ya quedo guardado: no se borra a proposito, porque el mensaje
+      // puede haber salido y fallado despues. Caduca solo en 10 minutos.
+      console.error(`recuperacion por whatsapp: falló el envío a ${telefonoTapado(destino)}:`, err);
+    }
+  }
+  if (enviados.length === 0) {
     return {
       error: "No pudimos enviar el código a tu WhatsApp. Escríbenos a soporte y te ayudamos.",
       valores: { email },
     };
   }
 
-  return { paso: "codigo", telefono: telefonoTapado(dueño.telefono), valores: { email } };
+  // "al •••• ••67" o "al •••• ••67, •••• ••12 y •••• ••45".
+  const tapados = enviados.map((t) => telefonoTapado(t));
+  const lista = tapados.length > 1 ? `${tapados.slice(0, -1).join(", ")} y ${tapados[tapados.length - 1]}` : tapados[0];
+  return { paso: "codigo", telefono: lista, valores: { email } };
 }
 
 /** Paso 2: verifica el codigo y deja el permiso para escribir la clave nueva. */
