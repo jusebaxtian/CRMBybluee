@@ -58,6 +58,8 @@ export function ChatPane({
   hayMasAntiguos,
   quickReplies = [],
   automations = [],
+  flujos = [],
+  otrosFlujosActivos = 0,
   approvedTemplates = [],
   esAdmin = false,
   puedeRegistrarVenta = false,
@@ -70,6 +72,9 @@ export function ChatPane({
   hayMasAntiguos?: boolean;
   quickReplies?: { id: string; name: string }[];
   automations?: { id: string; name: string }[];
+  /** Flujos activos con entrada manual, para meter al contacto desde la barra flotante. */
+  flujos?: { id: string; nombre: string }[];
+  otrosFlujosActivos?: number;
   approvedTemplates?: ApprovedTemplate[];
   /** Administrador de la plataforma: habilita "Registrar pago" en los comprobantes recibidos. */
   esAdmin?: boolean;
@@ -188,6 +193,8 @@ export function ChatPane({
           contactName={contactName}
           quickReplies={quickReplies}
           automations={automations}
+          flujos={flujos}
+          otrosFlujosActivos={otrosFlujosActivos}
           replyingTo={replyingTo}
           onClearReply={() => setReplyingTo(null)}
           onOptimisticSend={(message) => setPending((p) => [...p, message])}

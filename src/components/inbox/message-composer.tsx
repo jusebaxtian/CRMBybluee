@@ -4,11 +4,12 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 
 /** El navegador hace crecer el cuadro de texto con su contenido sin medirlo en cada tecla. */
 const CRECE_SOLO = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
-import { Send, Paperclip, Mic, Square, X, Check, Play, Pause, RotateCcw, Reply, AlertCircle, ArrowLeftRight, FileText } from "lucide-react";
+import { Send, Paperclip, Mic, Square, X, Check, Play, Pause, RotateCcw, Reply, AlertCircle, ArrowLeftRight, FileText, Plus } from "lucide-react";
 import { sendMessage, sendChatMedia } from "@/app/actions/whatsapp";
 import type { OptimisticMessage } from "@/components/inbox/chat-pane";
 import { QuickReplyPicker } from "@/components/quick-replies/quick-reply-picker";
 import { AutomationPicker } from "@/components/automations/automation-picker";
+import { FlujoPicker } from "@/components/flujos/flujo-picker";
 import { RecordatorioPicker } from "@/components/inbox/recordatorio-picker";
 import { CitaPicker } from "@/components/inbox/cita-picker";
 import type { PlantillaParaProgramar } from "@/components/inbox/programar-mensaje";
@@ -34,6 +35,9 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
   contactName?: string;
   quickReplies?: { id: string; name: string }[];
   automations?: { id: string; name: string }[];
+  /** Flujos activos con entrada manual; `otrosFlujosActivos`, los que no la tienen. */
+  flujos?: { id: string; nombre: string }[];
+  otrosFlujosActivos?: number;
   replyingTo?: { waMessageId: string; preview: string } | null;
   onClearReply?: () => void;
   onOptimisticSend?: (message: OptimisticMessage) => void;
@@ -46,6 +50,8 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
   contactName = "",
   quickReplies = [],
   automations = [],
+  flujos = [],
+  otrosFlujosActivos = 0,
   replyingTo,
   onClearReply,
   onOptimisticSend,
@@ -57,6 +63,8 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [uploading, setUploading] = useState(false);
+  // Celular: la barra flotante se recoge en un solo boton "+" (dic 2026).
+  const [opcionesAbiertas, setOpcionesAbiertas] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
 
@@ -534,6 +542,21 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
           of the message bubbles and the input row instead of overlapping
           either. */}
       <div className="absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border border-border bg-surface p-1.5 shadow-lg">
+        {/* Celular: con 8 opciones la columna tapaba medio chat. Queda un solo
+            "+" que la despliega; en escritorio siempre esta abierta. */}
+        <button
+          type="button"
+          onClick={() => setOpcionesAbiertas((v) => !v)}
+          aria-expanded={opcionesAbiertas}
+          aria-label={opcionesAbiertas ? "Ocultar opciones" : "Más opciones"}
+          title={opcionesAbiertas ? "Ocultar opciones" : "Más opciones"}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors lg:hidden ${
+            opcionesAbiertas ? "bg-primary text-white" : "text-muted hover:bg-surface-hover hover:text-foreground"
+          }`}
+        >
+          {opcionesAbiertas ? <X size={18} /> : <Plus size={20} />}
+        </button>
+        <div className={`${opcionesAbiertas ? "flex" : "hidden"} flex-col items-center gap-2 lg:flex`}>
         <input
           ref={fileInputRef}
           type="file"
@@ -551,6 +574,7 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
         </button>
         <QuickReplyPicker contactId={contactId} quickReplies={quickReplies} />
         <AutomationPicker contactId={contactId} automations={automations} />
+        <FlujoPicker contactId={contactId} conversationId={conversationId} flujos={flujos} otrosActivos={otrosFlujosActivos} />
         <ResetAutomationsButton contactId={contactId} />
         <CitaPicker contactId={contactId} contactName={contactName} />
         <RecordatorioPicker conversationId={conversationId} contactName={contactName} plantillas={plantillas} lastInboundAt={lastInboundAt} />
@@ -563,6 +587,7 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
         >
           <Mic size={18} />
         </button>
+        </div>
       </div>
 
       {replyingTo && (
@@ -588,6 +613,8 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
       >
         <textarea
           ref={bodyRef}
+          // Al ponerse a escribir, la barra de opciones del celular se recoge sola.
+          onFocus={() => setOpcionesAbiertas(false)}
           name="body"
           rows={1}
           placeholder="Escribe un mensaje..."

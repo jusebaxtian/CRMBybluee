@@ -269,6 +269,14 @@ export default async function ConversationPage({
     .eq("activo", true)
     .eq("flujo_disparadores.tipo", "manual")
     .order("nombre");
+  // Para la barra flotante del chat: si hay flujos activos pero ninguno con
+  // entrada manual, el boton explica que falta en vez de no aparecer.
+  const { count: flujosActivos } = await supabase
+    .from("flujos")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId ?? "")
+    .eq("activo", true);
+  const flujosParaElChat = (flujosManuales ?? []).map((f) => ({ id: f.id as string, nombre: f.nombre as string }));
 
   const [{ data: automations }] = await Promise.all([
     assignedTagIds.length > 0
@@ -389,6 +397,8 @@ export default async function ConversationPage({
           hayMasAntiguos={hayMasAntiguos}
           quickReplies={quickReplies ?? []}
           automations={allAutomations ?? []}
+          flujos={flujosParaElChat}
+          otrosFlujosActivos={Math.max(0, (flujosActivos ?? 0) - flujosParaElChat.length)}
           approvedTemplates={plantillasDeLaLinea}
           esAdmin={esAdmin}
           puedeRegistrarVenta={esVendedorDelChat}
