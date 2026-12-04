@@ -1,4 +1,8 @@
-import { FileText, Download, Check, CheckCheck, AlertCircle, Clock, Reply, ExternalLink, Forward, BadgeDollarSign } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { FileText, Download, Check, CheckCheck, AlertCircle, Clock, Reply, ExternalLink, Forward, BadgeDollarSign, Smile } from "lucide-react";
+import { reaccionarAMensaje } from "@/app/actions/whatsapp";
+import { BarraDeReacciones } from "@/components/inbox/barra-de-reacciones";
+import type { ReaccionesDeUnMensaje } from "@/lib/inbox/reacciones";
 import { VoiceMessagePlayer } from "@/components/inbox/voice-message-player";
 import { MediaLightbox } from "@/components/inbox/media-lightbox";
 
@@ -156,14 +160,72 @@ export function MessageBubble({
   /** Quien lo envio, arriba de la burbuja (solo en el primer mensaje de cada tanda). */
   remitente?: { texto: string; tono: string } | null;
   quotedMessage?: Message | null;
-  /** Emojis con los que reaccionaron a ESTE mensaje (el del cliente primero). */
-  reacciones?: string[];
+  /** Reacciones vigentes a ESTE mensaje: la del cliente y la de tu equipo. */
+  reacciones?: ReaccionesDeUnMensaje;
   onReply?: (target: { waMessageId: string; preview: string }) => void;
   onForward?: (target: { messageId: string; preview: string }) => void;
   /** Solo el administrador de la plataforma: registrar un comprobante recibido como pago. */
   onRegistrarPago?: (target: { messageId: string; preview: string }) => void;
 }) {
   const out = m.direction === "out";
+
+  // Reaccionar (dic 2026): boton de carita o, en el celular, dejar presionado el
+  // mensaje, como en WhatsApp. Se pinta al instante y se corrige si Meta falla.
+  const [barra, setBarra] = useState(false);
+  // Lo que acabas de elegir, atado a la reaccion que habia: cuando llega la del
+  // servidor (otra base), manda la del servidor.
+  const [miLocal, setMiLocal] = useState<{ base?: string; valor: string | null } | null>(null);
+  const [ahora] = useState(() => Date.now());
+  const [errorReaccion, setErrorReaccion] = useState<string | null>(null);
+  const [enviandoReaccion, iniciarReaccion] = useTransition();
+  const presion = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inicioToque = useRef<{ x: number; y: number } | null>(null);
+  const puedeReaccionar =
+    !out && !!m.wa_message_id && ahora - new Date(m.created_at).getTime() < 30 * 86_400_000;
+  const miReaccion =
+    miLocal && miLocal.base === reacciones?.equipo ? miLocal.valor : reacciones?.equipo ?? null;
+  const emojisVisibles = [reacciones?.cliente, miReaccion].filter((e): e is string => !!e);
+
+  function reaccionar(emoji: string) {
+    setBarra(false);
+    setErrorReaccion(null);
+    setMiLocal({ base: reacciones?.equipo, valor: emoji || null });
+    iniciarReaccion(async () => {
+      const r = await reaccionarAMensaje({ messageId: m.id, emoji });
+      if (r && "error" in r && r.error) {
+        setMiLocal(null);
+        setErrorReaccion(r.error);
+      }
+    });
+  }
+
+  function cancelarPresion() {
+    if (presion.current) clearTimeout(presion.current);
+    presion.current = null;
+  }
+  const toqueLargo = puedeReaccionar
+    ? {
+        onPointerDown: (e: React.PointerEvent) => {
+          if (e.pointerType !== "touch") return;
+          inicioToque.current = { x: e.clientX, y: e.clientY };
+          presion.current = setTimeout(() => {
+            presion.current = null;
+            setErrorReaccion(null);
+            setBarra(true);
+            navigator.vibrate?.(15);
+          }, 450);
+        },
+        onPointerMove: (e: React.PointerEvent) => {
+          const ini = inicioToque.current;
+          if (presion.current && ini && (Math.abs(e.clientX - ini.x) > 10 || Math.abs(e.clientY - ini.y) > 10)) {
+            cancelarPresion();
+          }
+        },
+        onPointerUp: cancelarPresion,
+        onPointerCancel: cancelarPresion,
+      }
+    : {};
+
   const time = new Date(m.created_at).toLocaleTimeString("es-CO", {
     hour: "2-digit",
     minute: "2-digit",
@@ -239,7 +301,22 @@ export function MessageBubble({
   );
 
   return (
-    <div className={`group flex items-center gap-1.5 ${out ? "justify-end" : "justify-start"}`}>
+    <div className={`group relative flex items-center gap-1.5 ${out ? "justify-end" : "justify-start"}`}>
+      {barra && (
+        <div className="absolute bottom-full left-0 z-30 mb-1">
+          <BarraDeReacciones
+            actual={miReaccion}
+            enviando={enviandoReaccion}
+            onElegir={reaccionar}
+            onCerrar={() => setBarra(false)}
+          />
+        </div>
+      )}
+      {errorReaccion && (
+        <p role="alert" className="absolute left-0 top-full z-20 mt-1 max-w-[85%] rounded-lg border border-red-400/40 bg-surface px-2 py-1 text-[11px] text-red-400 shadow-lg">
+          {errorReaccion}
+        </p>
+      )}
       {out && forwardBtn}
       {canReply && out && (
         <button
@@ -252,9 +329,10 @@ export function MessageBubble({
         </button>
       )}
       <div
+        {...toqueLargo}
         className={`relative min-w-0 max-w-[85%] rounded-lg px-3 py-2 text-sm sm:max-w-[70%] ${
           out ? "bg-primary text-white" : "bg-surface-hover text-foreground"
-        } ${reacciones?.length ? "mb-3" : ""}`}
+        } ${emojisVisibles.length ? "mb-3" : ""}`}
       >
         {remitente && <span className={`mb-0.5 block text-[11.5px] font-bold leading-tight ${remitente.tono}`}>{remitente.texto}</span>}
         {m.context_wa_message_id && <CitaDelMensaje quoted={quotedMessage ?? null} out={out} />}
@@ -366,12 +444,12 @@ export function MessageBubble({
         )}
 
         {/* Reacciones como en WhatsApp: el emoji queda pegado a la esquina inferior del mensaje. */}
-        {reacciones && reacciones.length > 0 && (
+        {emojisVisibles.length > 0 && (
           <span
             className={`absolute -bottom-3 ${out ? "right-3" : "left-3"} flex items-center gap-0.5 rounded-full border border-border bg-surface px-1.5 py-0.5 text-sm leading-none shadow-sm`}
             title="Reacciones a este mensaje"
           >
-            {reacciones.map((e, i) => (
+            {emojisVisibles.map((e, i) => (
               <span key={i}>{e}</span>
             ))}
           </span>
@@ -385,6 +463,21 @@ export function MessageBubble({
           className="shrink-0 rounded-full p-1.5 text-muted opacity-60 hover:bg-surface-hover hover:text-foreground hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
         >
           <Reply size={14} />
+        </button>
+      )}
+      {puedeReaccionar && (
+        <button
+          type="button"
+          onClick={() => {
+            setErrorReaccion(null);
+            setBarra((v) => !v);
+          }}
+          title="Reaccionar"
+          aria-label="Reaccionar"
+          aria-expanded={barra}
+          className={botonAccion}
+        >
+          <Smile size={14} />
         </button>
       )}
       {!out && forwardBtn}

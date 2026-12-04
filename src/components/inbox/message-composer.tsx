@@ -4,12 +4,13 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 
 /** El navegador hace crecer el cuadro de texto con su contenido sin medirlo en cada tecla. */
 const CRECE_SOLO = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
-import { Send, Paperclip, Mic, Square, X, Check, Play, Pause, RotateCcw, Reply, AlertCircle, ArrowLeftRight, FileText, Plus } from "lucide-react";
+import { Send, Paperclip, Mic, Square, X, Check, Play, Pause, RotateCcw, Reply, AlertCircle, ArrowLeftRight, FileText, Plus, Smile } from "lucide-react";
 import { sendMessage, sendChatMedia } from "@/app/actions/whatsapp";
 import type { OptimisticMessage } from "@/components/inbox/chat-pane";
 import { QuickReplyPicker } from "@/components/quick-replies/quick-reply-picker";
 import { AutomationPicker } from "@/components/automations/automation-picker";
 import { FlujoPicker } from "@/components/flujos/flujo-picker";
+import { EmojiPanel } from "@/components/inbox/emoji-panel";
 import { RecordatorioPicker } from "@/components/inbox/recordatorio-picker";
 import { CitaPicker } from "@/components/inbox/cita-picker";
 import type { PlantillaParaProgramar } from "@/components/inbox/programar-mensaje";
@@ -65,6 +66,20 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
   const [uploading, setUploading] = useState(false);
   // Celular: la barra flotante se recoge en un solo boton "+" (dic 2026).
   const [opcionesAbiertas, setOpcionesAbiertas] = useState(false);
+  const [emojisAbiertos, setEmojisAbiertos] = useState(false);
+
+  /** Mete el emoji donde esta el cursor, como en WhatsApp. */
+  function insertarEmoji(emoji: string) {
+    const caja = bodyRef.current;
+    if (!caja) return;
+    const inicio = caja.selectionStart ?? caja.value.length;
+    const fin = caja.selectionEnd ?? caja.value.length;
+    caja.setRangeText(emoji, inicio, fin, "end");
+    // Avisa que el texto cambio, para que la caja crezca igual que al teclear.
+    caja.dispatchEvent(new Event("input", { bubbles: true }));
+    // En el celular no se enfoca: abriria el teclado encima del panel.
+    if (window.matchMedia("(pointer: fine)").matches) caja.focus();
+  }
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
 
@@ -609,8 +624,27 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
       <form
         ref={formRef}
         onSubmit={handleSubmit}
-        className={`flex w-full min-w-0 items-end gap-1.5 sm:gap-2 ${recStatus !== "idle" ? "pointer-events-none opacity-50" : ""}`}
+        className={`relative flex w-full min-w-0 items-end gap-1.5 sm:gap-2 ${recStatus !== "idle" ? "pointer-events-none opacity-50" : ""}`}
       >
+        {emojisAbiertos && (
+          <EmojiPanel
+            className="absolute bottom-full left-0 z-40 mb-2"
+            onElegir={insertarEmoji}
+            onCerrar={() => setEmojisAbiertos(false)}
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => setEmojisAbiertos((v) => !v)}
+          aria-label="Emojis"
+          aria-expanded={emojisAbiertos}
+          title="Emojis"
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10 ${
+            emojisAbiertos ? "bg-primary/15 text-primary" : "text-muted hover:bg-surface-hover hover:text-foreground"
+          }`}
+        >
+          <Smile size={20} />
+        </button>
         <textarea
           ref={bodyRef}
           // Al ponerse a escribir, la barra de opciones del celular se recoge sola.

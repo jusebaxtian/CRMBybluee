@@ -18,6 +18,7 @@ import {
   listWabaPhoneNumbers,
   requestSmbAppDataSync,
   sendTextMessage,
+  sendReaction,
   sendMediaMessage,
   uploadMedia,
 } from "@/lib/whatsapp/graph";
@@ -581,6 +582,71 @@ export async function sendMessage(input: {
     input.replyToWaMessageId,
     conversation.whatsapp_account_id
   );
+}
+
+/**
+ * Reaccionar a un mensaje del cliente (dic 2026). `emoji` vacio quita la
+ * reaccion. Se guarda como un mensaje "reaction" que apunta al reaccionado:
+ * el chat ya sabe pintarlo encima de ese mensaje (reaccionesPorMensaje).
+ * No cuenta como respuesta del equipo para los seguimientos.
+ */
+export async function reaccionarAMensaje(input: { messageId: string; emoji: string }) {
+  const supabase = await createClient();
+  const emoji = input.emoji.trim();
+  if (emoji.length > 16) return { error: "Elige un solo emoji." };
+
+  const [
+    {
+      data: { user },
+    },
+    { data: mensaje },
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase
+      .from("messages")
+      .select("id, direction, wa_message_id, created_at, conversation_id, conversations(id, workspace_id, whatsapp_account_id, contacts(wa_id))")
+      .eq("id", input.messageId)
+      .maybeSingle(),
+  ]);
+  if (!user) return { error: "No autenticado." };
+  if (!mensaje || !mensaje.wa_message_id) return { error: "Mensaje no encontrado." };
+  if (mensaje.direction !== "in") return { error: "Solo puedes reaccionar a los mensajes del cliente." };
+  if (Date.now() - new Date(mensaje.created_at as string).getTime() > 30 * 86_400_000) {
+    return { error: "WhatsApp no deja reaccionar a mensajes de hace más de 30 días." };
+  }
+
+  const conversation = mensaje.conversations as unknown as {
+    id: string;
+    workspace_id: string;
+    whatsapp_account_id: string | null;
+    contacts: { wa_id: string };
+  } | null;
+  if (!conversation) return { error: "Conversación no encontrada." };
+
+  const account = await resolveSendAccount(supabase, conversation.workspace_id, conversation.whatsapp_account_id);
+  if (!account) return { error: "Este workspace no tiene WhatsApp conectado." };
+
+  try {
+    const result = await sendReaction(
+      account.phone_number_id,
+      account.access_token,
+      conversation.contacts.wa_id,
+      mensaje.wa_message_id as string,
+      emoji
+    );
+    await recordOutboundMessage(supabase, {
+      conversationId: conversation.id,
+      messageType: "reaction",
+      body: emoji || null,
+      waMessageId: result.messages[0]?.id,
+      contextWaMessageId: mensaje.wa_message_id as string,
+      excludeFromFollowups: true,
+    });
+    revalidatePath(`/dashboard/inbox/${conversation.id}`);
+    return { success: true as const };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "No se pudo enviar la reacción." };
+  }
 }
 
 export async function sendMessageToContact(input: { contactId: string; body: string }) {

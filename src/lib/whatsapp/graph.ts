@@ -243,6 +243,34 @@ export async function sendTextMessage(
 }
 
 /**
+ * Reaccion con un emoji a un mensaje del cliente (dic 2026), como el toque
+ * largo de WhatsApp. Un emoji por mensaje; uno nuevo reemplaza al anterior y
+ * el texto vacio la quita. Meta solo la entrega sobre mensajes del cliente de
+ * menos de 30 dias.
+ */
+export async function sendReaction(
+  phoneNumberId: string,
+  accessToken: string,
+  to: string,
+  waMessageId: string,
+  emoji: string
+): Promise<{ messages: { id: string }[] }> {
+  return graphFetch(`/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      ...destinatario(to),
+      type: "reaction",
+      reaction: { message_id: waMessageId, emoji },
+    }),
+  });
+}
+
+/**
  * "Escribiendo..." en el WhatsApp del cliente (1 dic 2026). Meta lo muestra
  * hasta que llega la respuesta o hasta 25 segundos, y de paso marca como leido
  * el mensaje del cliente (palomitas azules), como haria una persona.

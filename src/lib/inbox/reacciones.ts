@@ -16,7 +16,22 @@ type MensajeParaReacciones = {
  * `mensajes` debe venir en orden cronologico.
  */
 export function reaccionesPorMensaje(mensajes: MensajeParaReacciones[]): Map<string, string[]> {
-  const porMensaje = new Map<string, { cliente?: string; equipo?: string }>();
+  const resultado = new Map<string, string[]>();
+  for (const [id, r] of reaccionesPorLado(mensajes)) {
+    resultado.set(id, [r.cliente, r.equipo].filter((e): e is string => !!e));
+  }
+  return resultado;
+}
+
+export type ReaccionesDeUnMensaje = { cliente?: string; equipo?: string };
+
+/**
+ * Lo mismo, separado por lado: el chat necesita saber cual es la reaccion de
+ * tu equipo para marcarla en la barra y quitarla al tocarla otra vez.
+ * Solo incluye mensajes con al menos una reaccion vigente.
+ */
+export function reaccionesPorLado(mensajes: MensajeParaReacciones[]): Map<string, ReaccionesDeUnMensaje> {
+  const porMensaje = new Map<string, ReaccionesDeUnMensaje>();
   for (const m of mensajes) {
     if (m.message_type !== "reaction" || !m.context_wa_message_id) continue;
     const lado = m.direction === "in" ? "cliente" : "equipo";
@@ -27,10 +42,6 @@ export function reaccionesPorMensaje(mensajes: MensajeParaReacciones[]): Map<str
     porMensaje.set(m.context_wa_message_id, actual);
   }
 
-  const resultado = new Map<string, string[]>();
-  for (const [id, r] of porMensaje) {
-    const emojis = [r.cliente, r.equipo].filter((e): e is string => !!e);
-    if (emojis.length) resultado.set(id, emojis);
-  }
-  return resultado;
+  for (const [id, r] of porMensaje) if (!r.cliente && !r.equipo) porMensaje.delete(id);
+  return porMensaje;
 }

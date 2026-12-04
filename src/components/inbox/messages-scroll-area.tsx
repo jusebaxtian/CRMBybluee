@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageBubble } from "@/components/inbox/message-bubble";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
-import { reaccionesPorMensaje } from "@/lib/inbox/reacciones";
+import { reaccionesPorLado } from "@/lib/inbox/reacciones";
 
 type Message = {
   id: string;
@@ -159,7 +159,7 @@ export function MessagesScrollArea({
   }, [messages]);
 
   // Las reacciones se pintan sobre el mensaje reaccionado, no como filas aparte.
-  const reacciones = useMemo(() => reaccionesPorMensaje(messages), [messages]);
+  const reacciones = useMemo(() => reaccionesPorLado(messages), [messages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });

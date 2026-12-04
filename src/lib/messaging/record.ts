@@ -24,7 +24,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * la ingesta de mensajes del cliente. La lista sale de los valores reales en
  * produccion, no de la documentacion de Meta.
  */
-export type OutboundMessageType = "text" | "image" | "audio" | "video" | "document" | "sticker" | "template";
+export type OutboundMessageType = "text" | "image" | "audio" | "video" | "document" | "sticker" | "template" | "reaction";
 
 export type OutboundMessage = {
   conversationId: string;
