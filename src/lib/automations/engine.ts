@@ -533,7 +533,8 @@ export async function resumeAutomationRun(
   supabase: SupabaseClient,
   automation: Automation,
   contactId: string,
-  fromPosition: number
+  fromPosition: number,
+  opciones: { saltarPaso?: boolean } = {}
 ) {
   try {
     const actions = await fetchActions(supabase, automation.id);
@@ -542,7 +543,12 @@ export async function resumeAutomationRun(
 
     // The due action's own delay has already elapsed — run it now, then
     // continue in order (delay_seconds is "wait before this action").
-    await executeAction(supabase, automation, contactId, actions[startIndex]);
+    // saltarPaso: el paso ya no se puede enviar (un texto que el horario de
+    // silencio dejo fuera de la ventana de 24 h); se omite y la secuencia
+    // sigue con el siguiente, contando su espera desde ahora.
+    if (!opciones.saltarPaso) {
+      await executeAction(supabase, automation, contactId, actions[startIndex]);
+    }
     await runFrom(supabase, automation, contactId, actions, startIndex + 1);
 
     await supabase.from("automation_runs").insert({

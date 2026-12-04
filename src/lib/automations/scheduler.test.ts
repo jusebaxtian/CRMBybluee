@@ -24,7 +24,24 @@ vi.mock("@/lib/automations/engine", () => ({ resumeAutomationRun, isContactExclu
 // Ninguna cuenta pausada: estas pruebas miran el reclamo, no la pausa por plan vencido.
 vi.mock("@/lib/billing/pausa", () => ({ idsDeEspaciosPausados: async () => [], listaParaExcluir: () => null }));
 
-import { processDueAutomationRuns } from "@/lib/automations/scheduler";
+import { processDueAutomationRuns, debePosponerPorSilencio } from "@/lib/automations/scheduler";
+
+describe("debePosponerPorSilencio — que espera al final del horario de silencio", () => {
+  it("una plantilla de un seguimiento espera (no llega a las 3 a. m.)", () => {
+    expect(debePosponerPorSilencio({ actionType: "send_template", triggerType: "no_reply", conversacionActiva: false })).toBe(true);
+  });
+  it("una plantilla de otra automatizacion sigue saliendo", () => {
+    expect(debePosponerPorSilencio({ actionType: "send_template", triggerType: "keyword", conversacionActiva: false })).toBe(false);
+  });
+  it("textos y medios esperan en cualquier automatizacion", () => {
+    expect(debePosponerPorSilencio({ actionType: "send_message", triggerType: "keyword", conversacionActiva: false })).toBe(true);
+    expect(debePosponerPorSilencio({ actionType: "send_video", triggerType: "no_reply", conversacionActiva: false })).toBe(true);
+  });
+  it("si el cliente esta escribiendo ahora, nada espera", () => {
+    expect(debePosponerPorSilencio({ actionType: "send_template", triggerType: "no_reply", conversacionActiva: true })).toBe(false);
+    expect(debePosponerPorSilencio({ actionType: "send_message", triggerType: "no_reply", conversacionActiva: true })).toBe(false);
+  });
+});
 
 type Tarea = {
   id: string;

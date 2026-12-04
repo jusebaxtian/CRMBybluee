@@ -15,6 +15,24 @@ function necesitaVentana(actionType: string | null | undefined): boolean {
   return !!actionType && actionType.startsWith("send_") && actionType !== "send_template";
 }
 
+/**
+ * Si un paso vencido en pleno horario de silencio se corre al final del silencio.
+ *
+ * Las plantillas de un SEGUIMIENTO (no_reply) tambien esperan (4 dic 2026): un
+ * seguimiento que llega a las 3 a. m. es un mensaje perdido. Las plantillas de
+ * las demas automatizaciones siguen saliendo normal, como desde 0192. Nada se
+ * frena si el cliente esta escribiendo ahora mismo.
+ */
+export function debePosponerPorSilencio(p: {
+  actionType: string | null | undefined;
+  triggerType: string | null | undefined;
+  conversacionActiva: boolean;
+}): boolean {
+  if (p.conversacionActiva) return false;
+  if (p.actionType !== "send_template") return true;
+  return p.triggerType === "no_reply";
+}
+
 // Picks up automation actions that were deferred with a delay and are now
 // due, and resumes them from where they left off. Runs in-process (see
 // instrumentation.ts) since there's no external job queue — each due run is
@@ -38,7 +56,8 @@ export async function processDueAutomationRuns() {
   const { data: dueRuns } = await consulta.limit(50);
 
   // Horario de silencio (0192): los pasos que el CRM envia por su cuenta se mueven
-  // al final del silencio, salvo plantillas o si el cliente esta escribiendo ahora.
+  // al final del silencio, salvo si el cliente esta escribiendo ahora. Las
+  // plantillas solo esperan en los seguimientos (ver debePosponerPorSilencio).
   const silencios = await horariosDeSilencio(supabase, (dueRuns ?? []).map((r) => r.workspace_id as string));
   const ahora = new Date();
   const accionDe = async (automationId: string, posicion: number) => {
@@ -55,7 +74,14 @@ export async function processDueAutomationRuns() {
     const horario = silencios.get(run.workspace_id as string);
     if (horario && enSilencio(horario, ahora)) {
       const entrante = await ultimoEntranteDelContacto(supabase, run.contact_id as string);
-      if (!conversacionActiva(entrante, ahora) && (await accionDe(run.automation_id as string, run.next_position as number)) !== "send_template") {
+      const tipoDisparo = (run.automations as unknown as { trigger_type: string } | null)?.trigger_type;
+      if (
+        debePosponerPorSilencio({
+          actionType: await accionDe(run.automation_id as string, run.next_position as number),
+          triggerType: tipoDisparo,
+          conversacionActiva: conversacionActiva(entrante, ahora),
+        })
+      ) {
         await supabase
           .from("automation_pending_runs")
           .update({ run_at: finDelSilencio(horario, ahora).toISOString(), pospuesta_por_silencio: true })
@@ -102,16 +128,20 @@ export async function processDueAutomationRuns() {
 
     // Se retoma despues del silencio: un texto que ya no cabe en la ventana de
     // 24 h no sale (Meta lo rechazaria). Una plantilla o una etiqueta si.
+    // Antes eso cortaba la secuencia entera y las plantillas de despues nunca
+    // salian (4 dic 2026); ahora solo se salta ese paso y sigue con el resto.
+    let saltarPaso = false;
     if (run.pospuesta_por_silencio && necesitaVentana(await accionDe(run.automation_id as string, run.next_position as number))) {
       const entrante = await ultimoEntranteDelContacto(supabase, run.contact_id as string);
-      if (!ventanaAbierta(entrante, new Date())) continue;
+      if (!ventanaAbierta(entrante, new Date())) saltarPaso = true;
     }
 
     await resumeAutomationRun(
       supabase,
       { id: run.automation_id, workspace_id: run.workspace_id },
       run.contact_id,
-      run.next_position
+      run.next_position,
+      { saltarPaso }
     );
   }
 }
