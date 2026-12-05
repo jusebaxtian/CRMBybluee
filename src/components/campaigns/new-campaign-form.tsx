@@ -5,8 +5,9 @@ import { VistaPreviaPlantilla, type PlantillaParaVista } from "@/components/temp
 import { Info, Users } from "lucide-react";
 import { createCampaign, updateCampaign, uploadCampaignMedia, previewAudienceCount } from "@/app/actions/campaigns";
 import { ESTILO_ETAPA, ETAPAS } from "@/lib/leads/etapas";
+import { costoEstimadoCop, esCategoriaConocida, NOMBRE_CATEGORIA, TARIFA_PLANTILLA_COP } from "@/lib/whatsapp/costo-plantilla";
 
-type Template = PlantillaParaVista & { status: string; waba_id?: string };
+type Template = PlantillaParaVista & { status: string; waba_id?: string; category?: string | null };
 type Tag = { id: string; name: string; excludes_followups: boolean };
 type WhatsAppAccountOption = { id: string; label: string | null; display_phone_number: string; waba_id?: string };
 type SendType = "template" | "free_text";
@@ -515,6 +516,26 @@ export function NewCampaignForm({
           >
             Programar envío
           </button>
+        </div>
+        <div className="rounded-md border border-border bg-surface px-3 py-2 text-xs">
+          <p className="font-medium text-foreground">Costo estimado del envío</p>
+          {sendType !== "template" ? (
+            <p className="mt-0.5 text-muted">Los mensajes libres no tienen costo de plantilla.</p>
+          ) : audienceCount === null || countLoading ? (
+            <p className="mt-0.5 text-muted">Se calcula al tener la cantidad de contactos.</p>
+          ) : !esCategoriaConocida(plantillaMostrada?.category) ? (
+            <p className="mt-0.5 text-muted">No se conoce la categoría de esta plantilla; sincronízala para estimar el costo.</p>
+          ) : (
+            <>
+              <p className="mt-0.5 text-sm font-semibold text-foreground">
+                ≈ ${(costoEstimadoCop(plantillaMostrada.category, audienceCount) ?? 0).toLocaleString("es-CO")} COP
+              </p>
+              <p className="text-muted">
+                {audienceCount} contacto{audienceCount === 1 ? "" : "s"} × ${TARIFA_PLANTILLA_COP[plantillaMostrada.category]} COP (plantilla de{" "}
+                {NOMBRE_CATEGORIA[plantillaMostrada.category]}). Es un promedio de la tarifa de Meta para Colombia; el cobro real lo hace Meta en tu cuenta de facturación y puede variar.
+              </p>
+            </>
+          )}
         </div>
         {sendMode === "now" ? (
           <p className="text-xs text-muted">
