@@ -28,7 +28,7 @@ export default async function AgenteJuanesPage() {
     personasConChats(admin as unknown as Awaited<ReturnType<typeof createClient>>, vendedor.workspace_id as string),
     admin
       .from("ai_agent_media")
-      .select("id, key, label, trigger_description, media_type, media_url")
+      .select("id, key, label, trigger_description, media_type, media_url, enviar_al_iniciar")
       .eq("workspace_id", vendedor.workspace_id)
       .eq("del_vendedor", true)
       .order("created_at"),

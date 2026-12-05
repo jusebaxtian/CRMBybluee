@@ -188,7 +188,7 @@ export async function testAiAgentMessage(
   // Solo los adjuntos de este agente (0163).
   const consultaMedios = supabase
     .from("ai_agent_media")
-    .select("key, label, trigger_description, media_type, media_url, media_mime_type, filename")
+    .select("key, label, trigger_description, media_type, media_url, media_mime_type, filename, enviar_al_iniciar")
     .eq("workspace_id", workspaceId)
     .eq("del_vendedor", false);
   const { data: mediaLibrary } = await (whatsappAccountId
@@ -286,6 +286,7 @@ export async function addAiAgentMedia(_prevState: unknown, formData: FormData) {
   const key = String(formData.get("key") ?? "").trim().toLowerCase();
   const label = String(formData.get("label") ?? "").trim();
   const triggerDescription = String(formData.get("triggerDescription") ?? "").trim();
+  const enviarAlIniciar = formData.get("enviarAlIniciar") === "on";
   const file = formData.get("file") as File | null;
   // Agente al que pertenece el adjunto (0163): su linea, o vacio = el general.
   // "paraVendedor": la biblioteca propia de Juanes (0190), sin linea.
@@ -337,6 +338,7 @@ export async function addAiAgentMedia(_prevState: unknown, formData: FormData) {
     key,
     label,
     trigger_description: triggerDescription,
+    enviar_al_iniciar: enviarAlIniciar,
     media_type: kind,
     media_url: publicUrl,
     media_mime_type: file.type,
@@ -359,6 +361,7 @@ export async function editAiAgentMedia(_prevState: unknown, formData: FormData) 
   const id = String(formData.get("id") ?? "");
   const label = String(formData.get("label") ?? "").trim();
   const triggerDescription = String(formData.get("triggerDescription") ?? "").trim();
+  const enviarAlIniciar = formData.get("enviarAlIniciar") === "on";
   const file = formData.get("file") as File | null;
 
   if (!id) return { error: "Medio inválido." };
@@ -371,7 +374,7 @@ export async function editAiAgentMedia(_prevState: unknown, formData: FormData) 
   if ("error" in ctx) return { error: ctx.error };
   const { supabase, workspaceId } = ctx;
 
-  const update: Record<string, unknown> = { label, trigger_description: triggerDescription };
+  const update: Record<string, unknown> = { label, trigger_description: triggerDescription, enviar_al_iniciar: enviarAlIniciar };
 
   // Replacing the file is optional — leaving it empty keeps the file
   // already uploaded and only updates the name/trigger text.

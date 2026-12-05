@@ -12,6 +12,7 @@ type MediaItem = {
   trigger_description: string;
   media_type: "image" | "video" | "audio" | "document";
   media_url: string;
+  enviar_al_iniciar?: boolean;
 };
 
 const typeIcon = { image: ImageIcon, video: Video, audio: Music, document: FileText };
@@ -94,6 +95,14 @@ function EditMediaButton({ item }: { item: MediaItem }) {
                 />
               </div>
 
+              <label className="flex items-start gap-2 text-xs text-foreground">
+                <input type="checkbox" name="enviarAlIniciar" defaultChecked={!!item.enviar_al_iniciar} className="mt-0.5" />
+                <span>
+                  Enviar siempre al iniciar la conversación
+                  <span className="block text-muted">Sale sola, antes del texto, en la primera respuesta del agente en cada chat.</span>
+                </span>
+              </label>
+
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted">
                   Reemplazar archivo (opcional)
@@ -168,7 +177,7 @@ export function AiAgentMediaLibrary({
                     {item.label} <span className="text-muted">({item.key})</span>
                   </p>
                   <p className="truncate text-xs text-muted">
-                    Se envía cuando {item.trigger_description}
+                    {item.enviar_al_iniciar ? "Se envía al iniciar cada conversación · " : ""}Se envía cuando {item.trigger_description}
                   </p>
                 </div>
                 <EditMediaButton item={item} />
@@ -219,6 +228,14 @@ export function AiAgentMediaLibrary({
             className="w-full rounded-[9px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary"
           />
         </div>
+
+        <label className="flex items-start gap-2 text-xs text-foreground">
+          <input type="checkbox" name="enviarAlIniciar" className="mt-0.5" />
+          <span>
+            Enviar siempre al iniciar la conversación
+            <span className="block text-muted">Sale sola, antes del texto, en la primera respuesta del agente en cada chat.</span>
+          </span>
+        </label>
 
         <div>
           <label className="mb-1 block text-xs font-medium text-muted">Archivo</label>

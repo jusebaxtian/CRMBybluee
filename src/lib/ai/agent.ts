@@ -55,13 +55,19 @@ export type MediaItem = {
   media_url: string;
   media_mime_type: string;
   filename: string | null;
+  /** Se manda solo en la primera respuesta de la IA en el chat (0198). */
+  enviar_al_iniciar?: boolean;
 };
 
 export function buildSystemPrompt(agentName: string, persona: string, media: MediaItem[]): string {
   const mediaSection =
     media.length > 0
       ? `\n\nADJUNTOS DISPONIBLES — REGLA OBLIGATORIA, tiene prioridad sobre cualquier instrucción o ejemplo de respuesta que aparezca en "Información del negocio" más abajo: cuando la situación coincida con alguno de estos casos, DEBES incluir el marcador [[MEDIA:clave]] correspondiente en tu respuesta — en su propia línea, en cualquier parte del texto, puedes combinarlo con texto normal antes o después, y puedes usar varios si aplica. NUNCA escribas de memoria la información que contiene el archivo (números, precios, instrucciones) en su lugar — el archivo real siempre reemplaza a cualquier descripción en texto, incluso si el texto de abajo trae un ejemplo de cómo responder con palabras. Si el texto de abajo dice algo como "puedes usar la imagen de biblioteca", interprétalo como que SIEMPRE debes usar el marcador, no como una opción:\n${media
-          .map((m) => `- clave "${m.key}" (${m.label}): úsala cuando ${m.trigger_description}`)
+          .map((m) =>
+            m.enviar_al_iniciar
+              ? `- clave "${m.key}" (${m.label}): el sistema la envía sola en tu primera respuesta del chat; no pongas su marcador ahí. Después úsala solo si el cliente la pide o cuando ${m.trigger_description}`
+              : `- clave "${m.key}" (${m.label}): úsala cuando ${m.trigger_description}`
+          )
           .join("\n")}`
       : "";
 
@@ -258,7 +264,7 @@ export async function adjuntosDelAgente(
   // Los adjuntos son de cada agente (0163): solo los del agente que responde.
   const consultaMedios = supabase
     .from("ai_agent_media")
-    .select("key, label, trigger_description, media_type, media_url, media_mime_type, filename")
+    .select("key, label, trigger_description, media_type, media_url, media_mime_type, filename, enviar_al_iniciar")
     .eq("workspace_id", workspaceId)
     .eq("del_vendedor", delVendedor);
   if (delVendedor) {
@@ -557,13 +563,27 @@ export async function maybeRespondWithAiAgent(
     await avisarPasoAHumano(supabase, { workspaceId, conversationId, contactId, motivo: "la IA no pudo resolverlo sola." });
   }
 
+  // Adjuntos de bienvenida (0198): en la primera respuesta de la IA en este chat
+  // salen siempre y primero, sin depender de que el modelo ponga el marcador.
+  let mediaKeys = requestedKeys;
+  const deInicio = mediaLibrary.filter((m) => m.enviar_al_iniciar).map((m) => m.key);
+  if (deInicio.length > 0) {
+    const { count: respuestasPrevias } = await supabase
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("conversation_id", conversationId)
+      .eq("direction", "out")
+      .eq("origen", "ia");
+    if (!respuestasPrevias) mediaKeys = [...deInicio, ...requestedKeys.filter((k) => !deInicio.includes(k))];
+  }
+
   await enviarRespuestaDeIa(supabase, {
     workspaceId,
     conversationId,
     cuenta: account,
     waId: contact.wa_id,
     texto: customerReply,
-    mediaKeys: requestedKeys,
+    mediaKeys,
     adjuntos: mediaLibrary,
     vozId: vozDelAgente(agent),
     fuentesDeNumeros: "esVendedor" in agent ? `${instrucciones}\n${history.map((t) => t.content).join("\n")}` : undefined,
