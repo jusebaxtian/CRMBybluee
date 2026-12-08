@@ -4,6 +4,7 @@ import { Suspense, useActionState, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 import { leerInvitacionRegistro } from "@/app/actions/pagos-chat";
+import { leerPromoRegistro, type PromoRegistro } from "@/app/actions/promo-registro";
 import Link from "next/link";
 import { Mail, User, Building2 } from "lucide-react";
 import { signup, type AuthFormState } from "@/app/actions/auth";
@@ -42,7 +43,21 @@ function SignupForm() {
       vivo = false;
     };
   }, [token]);
-  const telefonoInv = invitacion?.phone ? parsePhoneNumberFromString(`+${invitacion.phone}`) : undefined;
+  // Enlace de promocion (?promo=navidad, 0200): solo el aviso. La cookie que
+  // aplica la promo la guarda CapturarReferido y el servidor revisa la fecha.
+  const codigoPromo = useSearchParams().get("promo") ?? "";
+  const [promo, setPromo] = useState<PromoRegistro | null>(null);
+  useEffect(() => {
+    if (!codigoPromo) return;
+    let vivo = true;
+    leerPromoRegistro(codigoPromo).then((r) => {
+      if (vivo) setPromo(r);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [codigoPromo]);
+  const telefonoInv =invitacion?.phone ? parsePhoneNumberFromString(`+${invitacion.phone}`) : undefined;
 
   return (
     <AuthShell
@@ -82,6 +97,21 @@ function SignupForm() {
                 </p>
               </>
             )}
+          </div>
+        )}
+        {!token && promo && (
+          <div className="rounded-[12px] border border-primary/30 bg-primary/10 px-3.5 py-3 text-[13px]">
+            <p className="font-semibold text-foreground">{promo.plan_name} · {promo.dias} días gratis</p>
+            <p className="mt-0.5 text-muted">
+              Crea tu cuenta y quedará activa de inmediato con todas las funciones del plan PRO, sin pago. Válido para
+              registros hasta el{" "}
+              {new Date(promo.vence_el).toLocaleString("es-CO", {
+                timeZone: "America/Bogota",
+                day: "numeric",
+                month: "long",
+              })}{" "}
+              a las 11:59 p. m. (hora Colombia).
+            </p>
           </div>
         )}
         <Campo

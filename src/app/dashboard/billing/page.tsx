@@ -47,7 +47,7 @@ export default async function BillingPage({
     ? await supabase
         .from("workspaces")
         .select(
-          "status, trial_ends_at, plan_id, phone, razon_social, documento_tipo, documento_numero, direccion, datos_legales_el, plans(name, price_cents, billing_cycle)"
+          "status, trial_ends_at, plan_id, phone, razon_social, documento_tipo, documento_numero, direccion, datos_legales_el, plans(name, price_cents, billing_cycle, no_renovable)"
         )
         .eq("id", workspaceId)
         .maybeSingle()
@@ -64,7 +64,7 @@ export default async function BillingPage({
         documento_numero: string | null;
         direccion: string | null;
         datos_legales_el: string | null;
-        plans: { name: string; price_cents: number; billing_cycle: string } | null;
+        plans: { name: string; price_cents: number; billing_cycle: string; no_renovable: boolean } | null;
       }
     | null;
 
@@ -152,6 +152,11 @@ export default async function BillingPage({
   const boldOrder =
     canPay && !planElegido && precioActual > 0 ? await createBoldOrder(workspace?.plan_id ?? null) : null;
 
+  // Plan de promocion (0200, p. ej. PRO Navidad): no se renueva. Para seguir,
+  // el cliente elige el PRO normal y desde ahi sigue su ciclo de pago.
+  const noRenovable = !!workspace?.plans?.no_renovable;
+  const fechaFin = renewalDate?.toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long", year: "numeric" });
+
   const cicloActual = planCycleLabel(workspace?.plans?.billing_cycle ?? "monthly");
 
   return (
@@ -184,7 +189,18 @@ export default async function BillingPage({
         </div>
       )}
 
-      {!canPay && renewalDate && (
+      {noRenovable && (
+        <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 p-5">
+          <AlertTriangle size={20} className="shrink-0 text-primary" />
+          <p className="text-sm text-foreground">
+            {esActivo && fechaFin
+              ? `Tu plan ${workspace?.plans?.name ?? ""} es de promoción: está activo hasta el ${fechaFin} y no se renueva. Para seguir usando tu cuenta después, elige el plan PRO aquí abajo.`
+              : `Tu plan ${workspace?.plans?.name ?? ""} terminó y no se renueva. Elige el plan PRO aquí abajo para seguir usando tu cuenta.`}
+          </p>
+        </div>
+      )}
+
+      {!canPay && renewalDate && !noRenovable && (
         <div className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 p-5">
           <CheckCircle2 size={20} className="shrink-0 text-success" />
           <p className="text-sm text-foreground">
@@ -239,7 +255,7 @@ export default async function BillingPage({
         </section>
       )}
 
-      {esActivo && canPay && !planElegido && (
+      {esActivo && canPay && !planElegido && !noRenovable && (
         <section className="flex flex-col gap-3">
           <p className="text-sm font-medium text-foreground">Renovar tu plan</p>
           <OpcionesDePago
@@ -260,7 +276,7 @@ export default async function BillingPage({
         </div>
       )}
 
-      {!esActivo && canPay && (
+      {!esActivo && canPay && !noRenovable && (
         <OpcionesDePago
           boldOrder={boldOrder}
           descripcion={`Suscripción ${workspace?.plans?.name ?? "CRM Bybluee"}`}

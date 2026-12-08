@@ -14,6 +14,11 @@ export function CapturarReferido() {
       if (ref && /^[A-Za-z0-9]{6,12}$/.test(ref)) {
         document.cookie = `bbl_ref=${ref.toUpperCase()}; max-age=${30 * 86400}; path=/; SameSite=Lax`;
       }
+      // Enlace de promocion (?promo=navidad, 0200). La vigencia la revisa el servidor.
+      const promo = new URLSearchParams(window.location.search).get("promo");
+      if (promo && /^[A-Za-z0-9-]{3,30}$/.test(promo)) {
+        document.cookie = `bbl_promo=${promo.toLowerCase()}; max-age=${7 * 86400}; path=/; SameSite=Lax`;
+      }
     } catch {
       /* sin cookies: el registro sigue igual, solo no se anota el referido */
     }

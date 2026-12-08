@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { aplicarInvitacionRegistro } from "@/lib/billing/pagos-chat";
 import { registrarReferidoDeLaCookie } from "@/lib/referidos/registro";
+import { aplicarPromoDeLaCookie } from "@/lib/billing/promo-registro";
 import { componerTelefono } from "@/lib/auth/telefono";
 import { leerInvitacionRegistro } from "@/app/actions/pagos-chat";
 
@@ -146,6 +147,9 @@ export async function signup(
   // el espacio nace activo con el plan pagado. Ver migracion 0105.
   if (tokenInvitacion && nuevoWorkspaceId) {
     await aplicarInvitacionRegistro(createAdminClient(), tokenInvitacion, String(nuevoWorkspaceId));
+  } else if (nuevoWorkspaceId) {
+    // Enlace de promocion (?promo=navidad, 0200): activo con el plan de la promo.
+    await aplicarPromoDeLaCookie(createAdminClient(), String(nuevoWorkspaceId));
   }
 
   // El cliente guarda usuario/contraseña en el navegador y navega al panel.
@@ -294,6 +298,7 @@ export async function completarRegistro(
   }
 
   if (espacioNuevo) await registrarReferidoDeLaCookie(createAdminClient(), String(espacioNuevo));
+  if (espacioNuevo) await aplicarPromoDeLaCookie(createAdminClient(), String(espacioNuevo));
 
   redirect("/dashboard");
 }
