@@ -8,6 +8,9 @@ import { esEquipoSoporte, isPlatformAdmin, soporteEn } from "@/lib/admin";
 import { getWorkspaceId, getImpersonatedWorkspaceId, getWorkspaceRole } from "@/lib/workspace";
 import { BromaInocentes } from "@/components/layout/broma-inocentes";
 import { BROMA_INOCENTES, esDiaDeInocentes } from "@/lib/temporadas/temporadas";
+import { RegaloNavidad } from "@/components/layout/regalo-navidad";
+import { enVentanaDeAgenda } from "@/lib/temporadas/asesoria-navidad";
+import { cuentaElegibleNavidad, reservaNavidadDe } from "@/lib/temporadas/asesoria-navidad-servidor";
 
 export default async function DashboardLayout({
   children,
@@ -212,6 +215,19 @@ export default async function DashboardLayout({
     bromaInocentes = !pausado && !vista;
   }
 
+  // Regalo de Navidad 2026 (0201): el 23 y el 24 de diciembre, dueños y
+  // administradores de cuentas con plan de pago que aun no han agendado.
+  let regaloNavidad = false;
+  if (enVentanaDeAgenda() && workspaceId) {
+    const elegible = await cuentaElegibleNavidad(supabase, {
+      workspaceId,
+      rol: workspaceRole,
+      esAdminPlataforma: isAdmin,
+      enModoSoporte: isImpersonating,
+    });
+    regaloNavidad = elegible && !(await reservaNavidadDe(supabase, workspaceId));
+  }
+
   // Menu lateral encogido: se recuerda en una cookie para pintarlo igual desde el servidor.
   const menuEncogido = (await cookies()).get("menu_encogido")?.value === "1";
 
@@ -244,6 +260,7 @@ export default async function DashboardLayout({
     >
       {children}
       <BromaInocentes activa={bromaInocentes} nombreCuenta={workspaceName} />
+      <RegaloNavidad activa={regaloNavidad} />
     </DashboardChrome>
   );
 }
