@@ -48,6 +48,8 @@ export type Etapa = {
   respaldo?: { plantilla: string; cuerpo: string; botones: Boton[] };
   /** Solo sale si el cliente todavia no conecto ninguna linea de WhatsApp. */
   soloSinLinea?: boolean;
+  /** Solo sale si YA conecto su linea: sin linea, de eso se encargan los recordatorios de conexion. */
+  soloConLinea?: boolean;
   /**
    * Etapa nueva: llega APAGADA al plan hasta que se marque en el Admin, y no sale
    * mientras su plantilla no este aprobada en Meta (no tiene respaldo).
@@ -167,7 +169,8 @@ Conéctalo en unos 5 minutos desde Configuración. Si algo se te complica, respo
 Si te trabaste, podemos hacer la conexión contigo paso a paso. Responde «AYUDA» y coordinamos.`,
     botones: [btnConectar],
   },
-  // ── Onboarding: los primeros 21 dias desde que paga. La bienvenida sale al
+  // ── Onboarding: los primeros 18 dias desde que paga. Termina antes del aviso de
+  // "vence en 7 dias" de un plan mensual (dia 23) y no cae en los dias de conexion (2 y 7). La bienvenida sale al
   // instante y la ruta 5 minutos despues; el dia 2 es el recordatorio de conexion.
   // Regla: lo que se paga aparte del plan se dice en el texto Y en el boton.
   {
@@ -186,7 +189,7 @@ Si te trabaste, podemos hacer la conexión contigo paso a paso. Responde «AYUDA
     ejemplos: [EJ_SALUDO],
     cuerpo: `¡Arrancamos, {{1}}! 🚀
 
-Para que tu CRM quede trabajando esta misma semana, sigue esta ruta:
+Ya tienes tus datos de acceso. Ahora, para que tu CRM quede trabajando esta misma semana, sigue esta ruta:
 
 1️⃣ Mira el video de bienvenida (4 min)
 2️⃣ Conecta tu WhatsApp a la API oficial
@@ -198,8 +201,9 @@ Todo está en Capacitaciones, gratis y paso a paso. Te vamos a acompañar por aq
   {
     clave: "onb_agente_ia",
     plantilla: "onb_agente_ia",
-    titulo: "Onboarding · día 3: tu agente de IA",
-    dia: 3,
+    titulo: "Onboarding · día 4: tu agente de IA (si ya conectó)",
+    dia: 4,
+    soloConLinea: true,
     ancla: "activacion",
     aplica: "normal",
     prio: 3,
@@ -218,8 +222,9 @@ Si prefieres no hacerlo tú, tenemos un *servicio de pago*, aparte de tu plan: u
   {
     clave: "onb_equipo",
     plantilla: "onb_equipo",
-    titulo: "Onboarding · día 7: suma a tu equipo",
-    dia: 7,
+    titulo: "Onboarding · día 9: suma a tu equipo (si ya conectó)",
+    dia: 9,
+    soloConLinea: true,
     ancla: "activacion",
     aplica: "normal",
     prio: 3,
@@ -228,7 +233,7 @@ Si prefieres no hacerlo tú, tenemos un *servicio de pago*, aparte de tu plan: u
     videos: ["Invita A Tu Equipo Y Asigna Chats", "La Bandeja A Fondo"],
     ofrece: ["Compras mas Usuarios/Agentes para tu sistema", "Te hace falta mas Números APIs? Contrata adicionales"],
     ejemplos: [EJ_SALUDO],
-    cuerpo: `¡Primera semana cumplida, {{1}}! ✅
+    cuerpo: `¡Ya llevas más de una semana con nosotros, {{1}}! ✅
 
 Ahora suma a tu equipo: invita a tus asesores y reparte los chats para que ningún cliente se quede sin respuesta. El video es gratis y dura 3 minutos.
 
@@ -238,8 +243,9 @@ Si tu plan se te queda corto, puedes comprar usuarios o números de WhatsApp adi
   {
     clave: "onb_vender",
     plantilla: "onb_vender",
-    titulo: "Onboarding · día 14: vende más",
+    titulo: "Onboarding · día 14: vende más (si ya conectó)",
     dia: 14,
+    soloConLinea: true,
     ancla: "activacion",
     aplica: "normal",
     prio: 3,
@@ -260,8 +266,8 @@ Con los videos gratis de Capacitaciones:
   {
     clave: "onb_como_vas",
     plantilla: "onb_como_vas",
-    titulo: "Onboarding · día 21: ¿cómo vas?",
-    dia: 21,
+    titulo: "Onboarding · día 18: ¿cómo vas?",
+    dia: 18,
     ancla: "activacion",
     aplica: "normal",
     prio: 3,
@@ -270,7 +276,7 @@ Con los videos gratis de Capacitaciones:
     videos: [],
     ofrece: ["Ingeniero especializado por Horas"],
     ejemplos: [EJ_SALUDO],
-    cuerpo: `Hola {{1}}, ya llevas 3 semanas con Bybluee. 🙌
+    cuerpo: `Hola {{1}}, ya llevas más de dos semanas con Bybluee. 🙌
 
 Cuéntanos con un toque: ¿cómo te va con tu CRM?
 
@@ -612,6 +618,7 @@ export function etapasDeHoy(espacio: EspacioDelCiclo, hoy: string): Etapa[] {
       const desde = etapa.ancla === "inicio" ? espacio.inicio : espacio.activacion;
       if (!desde || espacio.estado !== "active") continue;
       if (etapa.soloSinLinea && espacio.tieneLinea) continue;
+      if (etapa.soloConLinea && !espacio.tieneLinea) continue;
       if (diasDespuesDe(desde, hoy) === etapa.dia) salida.push(etapa);
       continue;
     }
@@ -669,7 +676,7 @@ export function frenoDeCalidad(calidad: string | null | undefined, categoria: Ca
 /** Como se agrupan las etapas en el Admin, en orden de aparicion para el cliente. */
 export const GRUPOS_DE_ETAPAS: { titulo: string; descripcion: string; claves: string[] }[] = [
   {
-    titulo: "Onboarding · primeros 21 días",
+    titulo: "Onboarding · primeros 18 días",
     descripcion:
       "Desde que el cliente paga: lo lleva a Capacitaciones (videos gratis) y en el momento justo le ofrece los Servicios de Pago.",
     claves: ["bienvenida", "onb_ruta", "conectar_2_dias", "onb_agente_ia", "conectar_7_dias", "onb_equipo", "onb_vender", "onb_como_vas"],

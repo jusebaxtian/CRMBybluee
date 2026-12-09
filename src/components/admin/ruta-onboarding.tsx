@@ -27,7 +27,7 @@ export function RutaOnboarding({
     <section className="rounded-xl border border-border bg-surface p-5">
       <p className="text-sm font-medium text-foreground">Ruta de onboarding</p>
       <p className="mt-1 text-xs text-muted">
-        Empieza cuando el cliente paga (el lead pasa a Pagó) y dura 21 días. Un mensaje por día como máximo; si ese día le toca un aviso
+        Empieza cuando el cliente paga (el lead pasa a Pagó) y dura 18 días, para terminar antes de los avisos de renovación de un plan mensual. Un mensaje por día como máximo; si ese día le toca un aviso
         de vencimiento, gana el aviso.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
@@ -70,6 +70,11 @@ export function RutaOnboarding({
                     {apagada && <span className="rounded-full bg-border px-2 py-0.5 text-[11px] text-muted">Desmarcada</span>}
                     {e.nueva && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">NUEVA</span>}
                   </div>
+                  {e.soloConLinea && (
+                    <p className="mt-2 flex items-center gap-1.5 text-xs text-info">
+                      <Wifi size={13} /> Solo si ya conectó su número (si no, le llegan los recordatorios de conexión)
+                    </p>
+                  )}
                   {e.soloSinLinea && (
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-warning">
                       <Wifi size={13} /> Solo si todavía no conectó su número

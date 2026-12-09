@@ -288,23 +288,25 @@ describe("onboarding dentro del plan de fidelidad", () => {
 
   it("se cuenta desde el primer pago, no desde el inicio", () => {
     expect(claves(base, "2026-12-11")).toEqual([]);
-    expect(claves(base, "2026-12-13")).toEqual(["onb_agente_ia"]);
-    expect(claves(base, "2026-12-17")).toEqual(["onb_equipo"]);
+    expect(claves(base, "2026-12-14")).toEqual(["onb_agente_ia"]);
+    expect(claves(base, "2026-12-19")).toEqual(["onb_equipo"]);
     expect(claves(base, "2026-12-24")).toEqual(["onb_vender"]);
-    expect(claves(base, "2026-12-31")).toEqual(["onb_como_vas"]);
+    expect(claves(base, "2026-12-28")).toEqual(["onb_como_vas"]);
     expect(claves(base, "2026-12-02")).toEqual([]);
   });
 
   it("no le llega a demos ni a cuentas vencidas", () => {
-    expect(claves({ ...base, esDemo: true }, "2026-12-13")).toEqual([]);
-    expect(claves({ ...base, estado: "past_due" }, "2026-12-13")).toEqual([]);
+    expect(claves({ ...base, esDemo: true }, "2026-12-14")).toEqual([]);
+    expect(claves({ ...base, estado: "past_due" }, "2026-12-14")).toEqual([]);
   });
 
   it("la conexión sigue saliendo solo sin línea; el onboarding sale con o sin línea", () => {
     const sinLinea = { ...base, inicio: "2026-12-10", tieneLinea: false };
     expect(claves(sinLinea, "2026-12-12")).toEqual(["conectar_2_dias"]);
     expect(claves({ ...sinLinea, tieneLinea: true }, "2026-12-12")).toEqual([]);
-    expect(claves(sinLinea, "2026-12-13")).toEqual(["onb_agente_ia"]);
+    // Sin linea: ni agente, ni equipo, ni vender; el "¿cómo vas?" si le llega.
+    expect(claves({ ...sinLinea, activacion: "2026-12-10" }, "2026-12-14")).toEqual([]);
+    expect(claves({ ...sinLinea, activacion: "2026-12-10" }, "2026-12-28")).toEqual(["onb_como_vas"]);
   });
 
   it("todas las etapas están en un grupo, una sola vez", () => {
@@ -324,6 +326,21 @@ describe("onboarding dentro del plan de fidelidad", () => {
       expect(e.botones.filter((b) => b.type === "URL").length).toBeLessThanOrEqual(2);
       expect(e.cuerpo).not.toMatch(/\$\s?\d/);
       expect(e.botones.length).toBeLessThanOrEqual(3);
+    }
+  });
+});
+
+describe("ruta completa de un cliente mensual: sin choques", () => {
+  it("el onboarding no cae el mismo día que la conexión ni que los avisos de renovación", () => {
+    const onb = ETAPAS.filter((e) => e.ancla === "activacion").map((e) => e.dia);
+    const conexion = ETAPAS.filter((e) => e.clave.startsWith("conectar_")).map((e) => e.dia);
+    // Plan mensual: vence el dia 30 desde el pago.
+    const renovacion = ETAPAS.filter((e) => e.ancla === "vencimiento" && e.aplica !== "demo" && (e.dia ?? 99) <= 0).map((e) => 30 + (e.dia ?? 0));
+    for (const d of onb) {
+      expect(conexion).not.toContain(d);
+      expect(renovacion).not.toContain(d);
+      // Y que termine con aire antes del primer aviso de renovacion.
+      expect(d! <= Math.min(...renovacion) - 4).toBe(true);
     }
   });
 });
