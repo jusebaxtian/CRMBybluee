@@ -95,7 +95,7 @@ export default async function FidelidadPage() {
 
   const { data: registro } = await admin
     .from("fidelidad_envios")
-    .select("id, workspace_nombre, etapa, periodo, modo, estado, error, creado_el")
+    .select("id, workspace_id, workspace_nombre, etapa, periodo, modo, estado, error, creado_el")
     .order("creado_el", { ascending: false })
     .limit(60);
 
@@ -103,7 +103,7 @@ export default async function FidelidadPage() {
   const { data: taps } = espacioDelAdmin
     ? await admin
         .from("messages")
-        .select("body, created_at, conversations!inner(workspace_id, contacts(wa_id, name))")
+        .select("body, created_at, conversations!inner(workspace_id, contacts(id, wa_id, name))")
         .eq("conversations.workspace_id", espacioDelAdmin)
         .eq("direction", "in")
         .eq("message_type", "button")
@@ -147,10 +147,26 @@ export default async function FidelidadPage() {
   // Referidos: quien refirio a quien, y los que esperan decision del administrador.
   const { data: referidos } = await admin
     .from("referral_rewards")
-    .select("id, status, motivo_revision, created_at, referrer:workspaces!referral_rewards_referrer_id_fkey(name), referred:workspaces!referral_rewards_referred_id_fkey(name)")
+    .select("id, status, motivo_revision, created_at, referrer:workspaces!referral_rewards_referrer_id_fkey(id, name), referred:workspaces!referral_rewards_referred_id_fkey(id, name)")
     .order("created_at", { ascending: false })
     .limit(60);
   const nombreDe = (v: unknown) => (v as { name?: string } | null)?.name ?? "—";
+  const idDe = (v: unknown) => (v as { id?: string } | null)?.id ?? null;
+
+  // Quien respondio al ultimo aviso es un contacto del chat de Ventas: su espacio es
+  // el que lo tiene como cliente vinculado.
+  const contactosQueRespondieron = [
+    ...new Set(
+      (taps ?? [])
+        .map((t) => (t.conversations as unknown as { contacts: { id: string } | null } | null)?.contacts?.id)
+        .filter((x): x is string => !!x)
+    ),
+  ];
+  const { data: espaciosDeContactos } =
+    contactosQueRespondieron.length > 0
+      ? await admin.from("workspaces").select("id, cliente_contact_id").in("cliente_contact_id", contactosQueRespondieron)
+      : { data: [] as { id: string; cliente_contact_id: string }[] };
+  const espacioDelContacto = new Map((espaciosDeContactos ?? []).map((e) => [e.cliente_contact_id as string, e.id as string]));
   const ESTADO_REFERIDO: Record<string, string> = {
     en_revision: "En revisión",
     disponible: "Mes disponible",
@@ -264,10 +280,11 @@ export default async function FidelidadPage() {
         ) : (
           <ul className="flex flex-col divide-y divide-border text-sm">
             {(taps ?? []).map((t, i) => {
-              const conv = t.conversations as unknown as { contacts: { wa_id: string; name: string | null } | null } | null;
+              const conv = t.conversations as unknown as { contacts: { id: string; wa_id: string; name: string | null } | null } | null;
+              const espacio = conv?.contacts ? espacioDelContacto.get(conv.contacts.id) : undefined;
               return (
                 <li key={i} className="flex flex-wrap items-center gap-x-3 py-2">
-                  <span className="font-medium text-foreground">{conv?.contacts?.name ?? conv?.contacts?.wa_id ?? "—"}</span>
+                  <NombreDeEspacio id={espacio ?? null} nombre={conv?.contacts?.name ?? conv?.contacts?.wa_id ?? "—"} />
                   <span className={t.body === RESPUESTA_BAJA ? "text-error" : "text-success"}>{t.body}</span>
                   <span className="ml-auto text-xs text-muted">{hora.format(new Date(t.created_at))}</span>
                 </li>
@@ -289,9 +306,9 @@ export default async function FidelidadPage() {
           <ul className="flex flex-col divide-y divide-border text-sm">
             {(referidos ?? []).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                <span className="font-medium text-foreground">{nombreDe(r.referrer)}</span>
+                <NombreDeEspacio id={idDe(r.referrer)} nombre={nombreDe(r.referrer)} />
                 <span className="text-muted">refirió a</span>
-                <span className="font-medium text-foreground">{nombreDe(r.referred)}</span>
+                <NombreDeEspacio id={idDe(r.referred)} nombre={nombreDe(r.referred)} />
                 <span className="rounded-full bg-border px-2 py-0.5 text-[11px] text-muted">{ESTADO_REFERIDO[r.status] ?? r.status}</span>
                 {r.status === "en_revision" && (
                   <>
@@ -314,7 +331,7 @@ export default async function FidelidadPage() {
           <ul className="flex flex-col divide-y divide-border text-sm">
             {(registro ?? []).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                <span className="font-medium text-foreground">{r.workspace_nombre ?? "—"}</span>
+                <NombreDeEspacio id={r.workspace_id as string | null} nombre={r.workspace_nombre ?? "—"} />
                 <span className="text-muted">{etapaPorClave(r.etapa)?.titulo ?? r.etapa}</span>
                 {r.modo === "prueba" && <span className="rounded-full bg-border px-2 py-0.5 text-[11px] text-muted">prueba</span>}
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${ESTILO_ESTADO[r.estado] ?? ""}`}>{r.estado}</span>
@@ -326,5 +343,15 @@ export default async function FidelidadPage() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Nombre de un espacio que lleva a su ficha en el Admin (si se sabe cual es). */
+function NombreDeEspacio({ id, nombre }: { id: string | null; nombre: string }) {
+  if (!id) return <span className="font-medium text-foreground">{nombre}</span>;
+  return (
+    <Link href={`/admin/workspaces/${id}`} className="font-medium text-foreground hover:text-primary hover:underline" title="Abrir el espacio del cliente">
+      {nombre}
+    </Link>
   );
 }

@@ -78,7 +78,7 @@ export async function register() {
     // Cada 10 min: el trabajo solo actua dentro de la ventana de envio (9:00-18:00
     // Bogota) y cada mensaje se reserva en la base antes de salir, asi que correr
     // seguido no repite nada y permite reintentar un fallo el mismo dia.
-    { nombre: "plan de fidelidad", cadaMs: 10 * MINUTO, correr: procesarFidelidad },
+    { nombre: "plan de fidelidad", cadaMs: 5 * MINUTO, correr: procesarFidelidad },
     // Cada 2 min: una cuenta demo nueva queda etiquetada DEMO en el chat del
     // administrador en cuanto se registra, sea cual sea el camino por el que se creo.
     // Cada minuto: quien gana un mes por referido recibe la notificacion enseguida.

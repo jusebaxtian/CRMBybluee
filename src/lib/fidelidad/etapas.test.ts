@@ -287,7 +287,7 @@ describe("onboarding dentro del plan de fidelidad", () => {
   const claves = (e: Parameters<typeof etapasDeHoy>[0], hoy: string) => etapasDeHoy(e, hoy).map((x) => x.clave);
 
   it("se cuenta desde el primer pago, no desde el inicio", () => {
-    expect(claves(base, "2026-12-11")).toEqual(["onb_ruta"]);
+    expect(claves(base, "2026-12-11")).toEqual([]);
     expect(claves(base, "2026-12-13")).toEqual(["onb_agente_ia"]);
     expect(claves(base, "2026-12-17")).toEqual(["onb_equipo"]);
     expect(claves(base, "2026-12-24")).toEqual(["onb_vender"]);
@@ -296,15 +296,15 @@ describe("onboarding dentro del plan de fidelidad", () => {
   });
 
   it("no le llega a demos ni a cuentas vencidas", () => {
-    expect(claves({ ...base, esDemo: true }, "2026-12-11")).toEqual([]);
-    expect(claves({ ...base, estado: "past_due" }, "2026-12-11")).toEqual([]);
+    expect(claves({ ...base, esDemo: true }, "2026-12-13")).toEqual([]);
+    expect(claves({ ...base, estado: "past_due" }, "2026-12-13")).toEqual([]);
   });
 
   it("la conexión sigue saliendo solo sin línea; el onboarding sale con o sin línea", () => {
     const sinLinea = { ...base, inicio: "2026-12-10", tieneLinea: false };
     expect(claves(sinLinea, "2026-12-12")).toEqual(["conectar_2_dias"]);
     expect(claves({ ...sinLinea, tieneLinea: true }, "2026-12-12")).toEqual([]);
-    expect(claves(sinLinea, "2026-12-11")).toEqual(["onb_ruta"]);
+    expect(claves(sinLinea, "2026-12-13")).toEqual(["onb_agente_ia"]);
   });
 
   it("todas las etapas están en un grupo, una sola vez", () => {
@@ -313,8 +313,15 @@ describe("onboarding dentro del plan de fidelidad", () => {
     expect([...enGrupos].sort()).toEqual(ETAPAS.map((e) => e.clave).sort());
   });
 
-  it("las nuevas no llevan precios y tienen máximo 3 botones", () => {
+  it("las nuevas no llevan precios, máximo 3 botones, y lo de pago se dice en texto y botón", () => {
     for (const e of ETAPAS.filter((x) => x.nueva)) {
+      const botonesPago = e.botones.filter((b) => /pago/i.test(b.text));
+      if ((e.ofrece?.length ?? 0) > 0) {
+        expect(e.cuerpo).toMatch(/servicios? de pago/);
+        expect(botonesPago.length).toBeGreaterThan(0);
+      }
+      for (const b of e.botones) expect(b.text.length).toBeLessThanOrEqual(25);
+      expect(e.botones.filter((b) => b.type === "URL").length).toBeLessThanOrEqual(2);
       expect(e.cuerpo).not.toMatch(/\$\s?\d/);
       expect(e.botones.length).toBeLessThanOrEqual(3);
     }

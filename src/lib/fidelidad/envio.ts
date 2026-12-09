@@ -50,6 +50,9 @@ import {
 
 const CLAVE_AJUSTE = "fidelidad";
 
+/** La ruta de arranque del onboarding sale estos minutos despues de la bienvenida. */
+export const MINUTOS_RUTA_TRAS_BIENVENIDA = 5;
+
 /** Pausa entre un envio y el siguiente. */
 const PAUSA_ENTRE_ENVIOS_MS = 20_000;
 
@@ -223,6 +226,10 @@ export async function planificar(
       const clave = esDemo ? "demo_bienvenida" : "bienvenida";
       const etapa = ETAPAS.find((x) => x.clave === clave);
       if (etapa) delDia.push({ etapa, periodo: inicio });
+      // La ruta de arranque va pegada a la bienvenida: cuando salga depende de
+      // cuando salio esta (ver motivoParaOmitir).
+      const ruta = !esDemo ? ETAPAS.find((x) => x.clave === "onb_ruta") : undefined;
+      if (ruta) delDia.push({ etapa: ruta, periodo: inicio });
     }
     // Se registro por su cuenta y no ha pagado nunca: el aviso sale en cuanto se crea la cuenta.
     if (!activada && !esDemo && e.status === "past_due" && !e.access_disabled && e.created_at) {
@@ -329,7 +336,7 @@ export async function planificar(
   return { decisiones, espacioDelAdmin, enviadosHoy };
 }
 
-function motivoParaOmitir(
+export function motivoParaOmitir(
   c: Decision,
   ctx: {
     config: ConfigFidelidad;
@@ -347,8 +354,17 @@ function motivoParaOmitir(
   if (mios.some((p) => p.etapa === c.etapa.clave && p.periodo === c.periodo && p.estado !== "fallido")) {
     return "Ya enviado en este periodo";
   }
+  // La ruta de arranque espera a que la bienvenida haya salido hace unos minutos,
+  // y es la unica que puede salir el mismo dia que otra (la bienvenida).
+  const esRuta = c.etapa.clave === "onb_ruta";
+  if (esRuta) {
+    const bienvenida = mios.find((p) => p.etapa === "bienvenida" && p.periodo === c.periodo && p.estado === "enviado");
+    if (!bienvenida) return "Espera a que salga la bienvenida";
+    const minutos = (ctx.ahora.getTime() - new Date(bienvenida.actualizado_el).getTime()) / 60_000;
+    if (minutos < MINUTOS_RUTA_TRAS_BIENVENIDA) return `Sale ${MINUTOS_RUTA_TRAS_BIENVENIDA} min después de la bienvenida`;
+  }
   // Un mensaje al dia por cliente, sea cual sea la etapa.
-  if (mios.some((p) => p.estado !== "fallido" && fechaBogota(new Date(p.actualizado_el)) === ctx.hoy)) {
+  if (mios.some((p) => p.estado !== "fallido" && fechaBogota(new Date(p.actualizado_el)) === ctx.hoy && !(esRuta && p.etapa === "bienvenida"))) {
     return "Ya recibió un mensaje hoy";
   }
   // Un fallo se reintenta, pero sin martillar: espera tres horas y se rinde al segundo.

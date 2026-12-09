@@ -50,7 +50,7 @@ export default async function TutorialesPage({ searchParams }: { searchParams: P
       </div>
 
       {(cursos ?? []).length > 0 && (
-        <section className="flex flex-col gap-3">
+        <section id="servicios-de-pago" className="flex scroll-mt-20 flex-col gap-3">
           <div>
             <h2 className="font-dash-display text-[17px] font-bold tracking-[-.3px] text-foreground">Servicios de Pago</h2>
             <p className="mt-0.5 text-xs text-muted">

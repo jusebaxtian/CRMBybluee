@@ -67,10 +67,13 @@ const btnRenovar: Boton = { type: "URL", text: "Renovar mi plan", url: RENOVAR }
 const btnActivar: Boton = { type: "URL", text: "Activar mi plan", url: RENOVAR };
 const btnConectar: Boton = { type: "URL", text: "Conectar mi número", url: CONECTAR };
 const CAPACITACIONES = "https://crmbybluee.blue/dashboard/tutoriales";
-export const RESPUESTA_INGENIERO = "Quiero un ingeniero";
-const btnCapacitaciones: Boton = { type: "URL", text: "Ver mis capacitaciones", url: CAPACITACIONES };
-const btnServicios: Boton = { type: "URL", text: "Ver Servicios de Pago", url: CAPACITACIONES };
-const btnIngeniero: Boton = { type: "QUICK_REPLY", text: RESPUESTA_INGENIERO };
+export const RESPUESTA_AYUDA = "Necesito ayuda";
+const FICHA = (id: string) => `https://crmbybluee.blue/dashboard/tutoriales/curso/${id}`;
+// Lo gratis y lo de pago van en botones distintos, y el de pago lo dice en el texto del boton.
+const btnCapacitaciones: Boton = { type: "URL", text: "Capacitaciones gratis", url: CAPACITACIONES };
+const btnServicios: Boton = { type: "URL", text: "Ver servicios de pago", url: `${CAPACITACIONES}#servicios-de-pago` };
+const btnIngeniero: Boton = { type: "URL", text: "Ingeniero (servicio pago)", url: FICHA("42f51a83-39c4-481e-be8a-b38231444814") };
+const btnPauta: Boton = { type: "URL", text: "Pauta (servicio de pago)", url: FICHA("d795f262-06f3-41fc-ae86-9ab4be35df2b") };
 
 export const ETAPAS: Etapa[] = [
   {
@@ -95,6 +98,7 @@ Ingresa en crmbybluee.blue y conecta tu número de WhatsApp para empezar. ✅
 
 ¿Olvidaste tu contraseña? Puedes recuperarla por WhatsApp desde la pantalla de inicio de sesión.`,
     botones: [{ type: "URL", text: "Ingresar", url: INGRESAR }],
+    sinHorario: true,
   },
   {
     clave: "registro_sin_plan",
@@ -163,17 +167,19 @@ Conéctalo en unos 5 minutos desde Configuración. Si algo se te complica, respo
 Si te trabaste, podemos hacer la conexión contigo paso a paso. Responde «AYUDA» y coordinamos.`,
     botones: [btnConectar],
   },
-  // ── Onboarding: los primeros 21 dias desde que paga. Dia 0 es la bienvenida y
-  // dia 2 el recordatorio de conexion; estas completan la ruta.
+  // ── Onboarding: los primeros 21 dias desde que paga. La bienvenida sale al
+  // instante y la ruta 5 minutos despues; el dia 2 es el recordatorio de conexion.
+  // Regla: lo que se paga aparte del plan se dice en el texto Y en el boton.
   {
     clave: "onb_ruta",
     plantilla: "onb_ruta_arranque",
-    titulo: "Onboarding · día 1: tu ruta de arranque",
-    dia: 1,
-    ancla: "activacion",
+    titulo: "Onboarding · 5 min después de la bienvenida: tu ruta de arranque",
+    dia: null,
+    ancla: "ninguna",
     aplica: "normal",
     prio: 3,
     categoria: "UTILITY",
+    sinHorario: true,
     nueva: true,
     videos: ["Bienvenida y Reconocimiento de la Plataforma", "Guía Para Tus primeras semanas"],
     ofrece: [],
@@ -204,9 +210,9 @@ Todo está en Capacitaciones, gratis y paso a paso. Te vamos a acompañar por aq
     ejemplos: [EJ_SALUDO],
     cuerpo: `Hola {{1}}, ¿ya tienes a tu agente de IA respondiendo por ti? 🤖
 
-Es el que atiende a tus clientes 24/7 mientras tú vendes. En Capacitaciones tienes el paso a paso para configurarlo y crear tus plantillas.
+Es el que atiende a tus clientes 24/7 mientras tú vendes. En Capacitaciones tienes gratis el paso a paso para configurarlo y crear tus plantillas.
 
-¿No tienes tiempo? Nuestro ingeniero te lo deja configurado con la información de tu negocio.`,
+Si prefieres no hacerlo tú, tenemos un *servicio de pago*, aparte de tu plan: un ingeniero te lo deja configurado con la información de tu negocio. En el botón ves el precio antes de comprar.`,
     botones: [btnCapacitaciones, btnIngeniero],
   },
   {
@@ -224,9 +230,9 @@ Es el que atiende a tus clientes 24/7 mientras tú vendes. En Capacitaciones tie
     ejemplos: [EJ_SALUDO],
     cuerpo: `¡Primera semana cumplida, {{1}}! ✅
 
-Ahora suma a tu equipo: invita a tus asesores y reparte los chats para que ningún cliente se quede sin respuesta (video de 3 min).
+Ahora suma a tu equipo: invita a tus asesores y reparte los chats para que ningún cliente se quede sin respuesta. El video es gratis y dura 3 minutos.
 
-¿Te quedan cortos los usuarios o necesitas otro número de WhatsApp? Agrégalos desde Servicios de Pago, sin cambiar de plan.`,
+Si tu plan se te queda corto, puedes comprar usuarios o números de WhatsApp adicionales. Son *servicios de pago*, aparte de tu plan; en el botón ves los precios.`,
     botones: [btnCapacitaciones, btnServicios],
   },
   {
@@ -240,15 +246,16 @@ Ahora suma a tu equipo: invita a tus asesores y reparte los chats para que ning�
     categoria: "MARKETING",
     nueva: true,
     videos: ["Importa Tu Base de Datos Desde Excel", "Tu Primera Campaña Masiva"],
-    ofrece: ["Crea Pautas Campañas Publicitarias en Facebook e Instagram", "Verifica tu Portafolio Comercial"],
+    ofrece: ["Crea Pautas Campañas Publicitarias en Facebook e Instagram"],
     ejemplos: [EJ_SALUDO],
     cuerpo: `Hola {{1}}, tu CRM ya está listo para vender. 💰
 
+Con los videos gratis de Capacitaciones:
 1️⃣ Importa tu base de clientes desde Excel
 2️⃣ Lanza tu primera campaña masiva
 
-¿Quieres que te lleguen clientes nuevos? Te creamos la pauta en Facebook e Instagram conectada directo a tu WhatsApp.`,
-    botones: [btnCapacitaciones, { type: "QUICK_REPLY", text: "Quiero pauta" }],
+¿Quieres que te lleguen clientes nuevos? Te creamos la pauta en Facebook e Instagram conectada a tu WhatsApp. Es un *servicio de pago*, aparte de tu plan; en el botón ves el precio.`,
+    botones: [btnCapacitaciones, btnPauta],
   },
   {
     clave: "onb_como_vas",
@@ -265,12 +272,10 @@ Ahora suma a tu equipo: invita a tus asesores y reparte los chats para que ning�
     ejemplos: [EJ_SALUDO],
     cuerpo: `Hola {{1}}, ya llevas 3 semanas con Bybluee. 🙌
 
-Cuéntanos con un toque: ¿cómo te va con tu CRM?`,
-    botones: [
-      { type: "QUICK_REPLY", text: "Todo va bien" },
-      { type: "QUICK_REPLY", text: "Necesito ayuda" },
-      btnIngeniero,
-    ],
+Cuéntanos con un toque: ¿cómo te va con tu CRM?
+
+Si eliges «Necesito ayuda», nuestro equipo de soporte te responde por este chat, sin costo. Si quieres que un ingeniero trabaje contigo en tu cuenta, ese es un *servicio de pago* aparte de tu plan.`,
+    botones: [{ type: "QUICK_REPLY", text: "Todo va bien" }, { type: "QUICK_REPLY", text: RESPUESTA_AYUDA }, btnIngeniero],
   },
   {
     clave: "demo_termina_manana",
