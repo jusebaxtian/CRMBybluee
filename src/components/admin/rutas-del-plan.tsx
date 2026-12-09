@@ -1,4 +1,4 @@
-import { CircleDollarSign, Clock, Flame, PlaySquare, Snowflake, Sun, Trophy, Wifi } from "lucide-react";
+import { ChevronDown, CircleDollarSign, Clock, Flame, PlaySquare, Snowflake, Sun, Trophy, Wifi } from "lucide-react";
 import type { Etapa } from "@/lib/fidelidad/etapas";
 
 const EMBUDO = [
@@ -8,29 +8,83 @@ const EMBUDO = [
   { nombre: "Pagó", Icono: Trophy, clase: "text-success" },
 ];
 
-const DIA_DE: Record<string, number> = { bienvenida: 0 };
+/** Cuándo sale cada etapa, dicho como lo entiende una persona. */
+const CUANDO_SIN_FECHA: Record<string, string> = {
+  bienvenida: "Día 0 · al pagar (al instante)",
+  onb_ruta: "Día 0 · 5 min después",
+  registro_sin_plan: "Al registrarse sin plan",
+  demo_bienvenida: "Al activar el demo",
+};
+
+export function cuandoSale(e: Etapa): string {
+  if (e.dia === null) return CUANDO_SIN_FECHA[e.clave] ?? "Al ocurrir";
+  if (e.ancla === "vencimiento") {
+    const fin = e.aplica === "demo" ? "termine el demo" : "vencer";
+    if (e.dia < 0) return `${-e.dia} ${e.dia === -1 ? "día" : "días"} antes de ${fin === "vencer" ? "vencer" : "que termine"}`;
+    if (e.dia === 0) return "El día que vence";
+    return `${e.dia} ${e.dia === 1 ? "día" : "días"} después de ${e.aplica === "demo" ? "terminar" : "vencer"}`;
+  }
+  return `Día ${e.dia}`;
+}
+
+export type RutaDelPlan = { titulo: string; descripcion: string; etapas: Etapa[] };
 
 /**
- * La ruta de onboarding del plan de fidelidad, dibujada: un paso por etapa con
- * lo que enseña, lo que ofrece y el mensaje como se ve en WhatsApp.
+ * Las rutas del plan de fidelidad, dibujadas y plegadas: cada grupo se abre
+ * para ver sus pasos, con lo que enseña, lo que ofrece y el mensaje como se ve
+ * en WhatsApp. Plegadas por defecto para no llenar la pantalla.
  */
-export function RutaOnboarding({
-  etapas,
+export function RutasDelPlan({
+  rutas,
   apagadas,
   estadoMeta,
 }: {
-  etapas: Etapa[];
+  rutas: RutaDelPlan[];
   apagadas: string[];
   estadoMeta: Map<string, string> | null;
 }) {
   return (
     <section className="rounded-xl border border-border bg-surface p-5">
-      <p className="text-sm font-medium text-foreground">Ruta de onboarding</p>
+      <p className="text-sm font-medium text-foreground">Rutas del plan</p>
       <p className="mt-1 text-xs text-muted">
-        Empieza cuando el cliente paga (el lead pasa a Pagó) y dura 18 días, para terminar antes de los avisos de renovación de un plan mensual. Un mensaje por día como máximo; si ese día le toca un aviso
-        de vencimiento, gana el aviso.
+        Ábrelas para ver cada mensaje, cuándo sale y cómo lo ve el cliente. Un mensaje por día como máximo; si coinciden, gana el aviso de
+        vencimiento.
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+      <div className="mt-4 flex flex-col gap-3">
+        {rutas.map((r, i) => (
+          <Ruta key={r.titulo} ruta={r} esOnboarding={i === 0} apagadas={apagadas} estadoMeta={estadoMeta} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Ruta({
+  ruta,
+  esOnboarding,
+  apagadas,
+  estadoMeta,
+}: {
+  ruta: RutaDelPlan;
+  esOnboarding: boolean;
+  apagadas: string[];
+  estadoMeta: Map<string, string> | null;
+}) {
+  const etapas = ruta.etapas;
+  const desmarcadas = etapas.filter((e) => apagadas.includes(e.clave)).length;
+  return (
+    <details className="group rounded-lg border border-border bg-background">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <ChevronDown size={16} className="text-muted transition-transform group-open:rotate-180" />
+        <span className="text-sm font-semibold text-foreground">{ruta.titulo}</span>
+        <span className="text-xs text-muted">
+          {etapas.length} mensajes{desmarcadas > 0 ? ` · ${desmarcadas} ${desmarcadas === 1 ? "desmarcado" : "desmarcados"}` : ""}
+        </span>
+        <span className="w-full pl-7 text-xs text-muted">{ruta.descripcion}</span>
+      </summary>
+      <div className="border-t border-border px-4 pb-4 pt-3">
+      {esOnboarding && (
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
         {EMBUDO.map(({ nombre, Icono, clase }) => (
           <span key={nombre} className="flex items-center gap-2">
             <span className="flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-foreground">
@@ -44,12 +98,12 @@ export function RutaOnboarding({
         <span className="text-muted">→</span>
         <span className="rounded-lg border border-border bg-background px-2.5 py-1 text-foreground">Renovación</span>
       </div>
+      )}
 
       <ol className="relative mt-5 flex flex-col gap-6 border-l-2 border-border pl-6">
         {etapas.map((e, i) => {
           const apagada = apagadas.includes(e.clave);
           const estado = estadoMeta?.get(e.plantilla);
-          const dia = e.dia ?? DIA_DE[e.clave] ?? 0;
           return (
             <li key={e.clave} className={`relative ${apagada ? "opacity-60" : ""}`}>
               <span
@@ -64,9 +118,9 @@ export function RutaOnboarding({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="flex items-center gap-1 rounded-full bg-surface-hover px-2.5 py-0.5 text-xs text-muted">
                       <Clock size={12} />
-                      {dia === 0 ? "Día 0 · al pagar" : `Día ${dia}`}
+                      {cuandoSale(e)}
                     </span>
-                    <span className="text-sm font-semibold text-foreground">{e.titulo.replace(/^Onboarding · día \d+: /, "")}</span>
+                    <span className="text-sm font-semibold text-foreground">{e.titulo.replace(/^Onboarding · [^:]+: /, "")}</span>
                     {apagada && <span className="rounded-full bg-border px-2 py-0.5 text-[11px] text-muted">Desmarcada</span>}
                     {e.nueva && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">NUEVA</span>}
                   </div>
@@ -139,10 +193,10 @@ export function RutaOnboarding({
         })}
         <li className="relative">
           <span className="absolute -left-[33px] h-4 w-4 rounded-full bg-success" />
-          <p className="text-sm font-medium text-foreground">Fin del onboarding</p>
-          <p className="text-xs text-muted">Desde aquí siguen los avisos de renovación y, si vence, la recuperación.</p>
+          <p className="text-sm font-medium text-foreground">Fin de esta ruta</p>
         </li>
       </ol>
-    </section>
+      </div>
+    </details>
   );
 }

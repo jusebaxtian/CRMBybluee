@@ -7,7 +7,7 @@ import { FidelidadConfigPanel } from "@/components/admin/fidelidad-config";
 import { ReferidosRevision } from "@/components/admin/referidos-revision";
 import { TOPE_REFERIDOS } from "@/lib/referidos/estado";
 import { ClientesPorEstadoPanel } from "@/components/admin/clientes-por-estado";
-import { RutaOnboarding } from "@/components/admin/ruta-onboarding";
+import { RutasDelPlan } from "@/components/admin/rutas-del-plan";
 import { cargarClientesPorEstado } from "@/lib/fidelidad/clientes-por-estado";
 import { aplicarFrenos, calidadDeLaLinea, leerConfigFidelidad, planificar } from "@/lib/fidelidad/envio";
 import {
@@ -86,7 +86,11 @@ export default async function FidelidadPage() {
         estadoMeta: estadoMeta?.get(e.plantilla) ?? null,
       })),
   }));
-  const rutaOnboarding = GRUPOS_DE_ETAPAS[0].claves.map((c) => etapaDe.get(c)).filter((e) => !!e);
+  const rutas = GRUPOS_DE_ETAPAS.map((g) => ({
+    titulo: g.titulo,
+    descripcion: g.descripcion,
+    etapas: g.claves.map((c) => etapaDe.get(c)).filter((e) => !!e),
+  }));
   const espacioDelAdmin = plan.espacioDelAdmin;
   // Misma regla que el envio real: calidad de la linea y tope del dia.
   const calidad = config.whatsappAccountId ? await calidadDeLaLinea(admin, config.whatsappAccountId) : null;
@@ -221,7 +225,7 @@ export default async function FidelidadPage() {
         metaConsultada={!!estadoMeta}
       />
 
-      <RutaOnboarding etapas={rutaOnboarding} apagadas={config.etapasApagadas} estadoMeta={estadoMeta} />
+      <RutasDelPlan rutas={rutas} apagadas={config.etapasApagadas} estadoMeta={estadoMeta} />
 
       <section className="rounded-xl border border-border bg-surface p-5">
         <p className="mb-1 text-sm font-medium text-foreground">Qué saldría hoy ({hoy})</p>
