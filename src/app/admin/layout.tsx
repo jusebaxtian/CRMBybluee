@@ -121,6 +121,18 @@ export default async function AdminLayout({
             Capacitaciones
           </Link>
           <Link
+            href="/admin/tutoriales"
+            className="flex items-center gap-2 rounded-lg py-1.5 pl-10 pr-3 text-xs text-muted hover:bg-surface-hover hover:text-foreground"
+          >
+            Cursos y videos
+          </Link>
+          <Link
+            href="/admin/tutoriales/onboarding"
+            className="flex items-center gap-2 rounded-lg py-1.5 pl-10 pr-3 text-xs text-muted hover:bg-surface-hover hover:text-foreground"
+          >
+            Onboarding
+          </Link>
+          <Link
             href="/admin/support"
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-surface-hover hover:text-foreground"
           >
