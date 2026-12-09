@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { esSoporteDelEquipo, getWorkspaceRole } from "@/lib/workspace";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { limiteDeAgentes } from "@/lib/agentes/limite-agentes";
+import { quitarAsesorDeAutomatizaciones } from "@/lib/automations/quitar-asesor";
 
 async function requireOwnerOrAdmin() {
   const ctx = await requireWorkspace();
@@ -95,6 +96,10 @@ export async function deleteAgentProfile(userId: string) {
     .update({ assigned_agent_id: null })
     .eq("workspace_id", workspaceId)
     .eq("assigned_agent_id", userId);
+
+  // Y sacarlo de los repartos de las automatizaciones, para que su porcentaje no
+  // siga yendo a un usuario que ya no existe.
+  await quitarAsesorDeAutomatizaciones(admin, workspaceId, userId);
 
   await admin
     .from("workspace_members")

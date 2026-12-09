@@ -71,6 +71,25 @@ function pickWeightedAgent(distribution: { agent_id: string; percent: number }[]
   return distribution[distribution.length - 1].agent_id;
 }
 
+/**
+ * Quien sigue en el equipo del espacio. Si un asesor se borra, su id queda
+ * guardado en el reparto de la automatizacion: sin este filtro su porcentaje
+ * le tocaba a alguien que ya no existe y el chat quedaba sin asignar (caso
+ * El bodegon de lo importado, 2026-12-09). Null si no se pudo leer: entonces
+ * no se filtra, para no frenar el reparto por un fallo de lectura.
+ */
+async function miembrosDelEspacio(supabase: SupabaseClient, workspaceId: string): Promise<Set<string> | null> {
+  const { data, error } = await supabase.from("workspace_members").select("user_id").eq("workspace_id", workspaceId);
+  if (error || !data?.length) return null;
+  return new Set(data.map((m: { user_id: string }) => m.user_id));
+}
+
+/** El reparto sin los asesores que ya no estan: su parte se reparte entre los demas. */
+export function soloMiembros<T extends { agent_id: string }>(reparto: T[], miembros: Set<string> | null): T[] {
+  if (!miembros) return reparto;
+  return reparto.filter((d) => miembros.has(d.agent_id));
+}
+
 const mediaActionType: Record<string, "image" | "video" | "audio" | "document"> = {
   send_image: "image",
   send_video: "video",
@@ -145,6 +164,9 @@ export async function executeAction(
   }
 
   if (action.action_type === "assign_agent" && action.target_agent_id) {
+    // Asesor borrado: no se asigna a un fantasma (el chat sigue disponible para todos).
+    const miembros = await miembrosDelEspacio(supabase, automation.workspace_id);
+    if (miembros && !miembros.has(action.target_agent_id)) return;
     const conversationId = await getOrCreateConversation(supabase, automation.workspace_id, contactId);
     if (conversationId) {
       await supabase
@@ -158,7 +180,8 @@ export async function executeAction(
   }
 
   if (action.action_type === "assign_agent_random" && action.agent_distribution?.length) {
-    const chosenAgentId = pickWeightedAgent(action.agent_distribution);
+    const miembros = await miembrosDelEspacio(supabase, automation.workspace_id);
+    const chosenAgentId = pickWeightedAgent(soloMiembros(action.agent_distribution, miembros));
     if (!chosenAgentId) return;
     const conversationId = await getOrCreateConversation(supabase, automation.workspace_id, contactId);
     if (conversationId) {
