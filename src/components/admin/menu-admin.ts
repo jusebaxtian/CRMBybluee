@@ -12,7 +12,6 @@ import {
   Handshake,
   Flame,
   Bot,
-  Rocket,
 } from "lucide-react";
 
 /** Opciones del panel admin. Las usan el menu lateral (escritorio) y el menu del celular. */
@@ -29,6 +28,5 @@ export const OPCIONES_ADMIN = [
   { href: "/admin/fidelidad", etiqueta: "Plan de fidelidad", Icono: HeartHandshake },
   { href: "/admin/banner", etiqueta: "Banner", Icono: ImageIcon },
   { href: "/admin/tutoriales", etiqueta: "Capacitaciones", Icono: PlaySquare },
-  { href: "/admin/tutoriales/onboarding", etiqueta: "Capacitaciones · Onboarding", Icono: Rocket },
   { href: "/admin/support", etiqueta: "Ayuda / Soporte", Icono: LifeBuoy },
 ] as const;

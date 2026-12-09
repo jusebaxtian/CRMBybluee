@@ -28,6 +28,7 @@ export async function guardarConfigFidelidad(entrada: ConfigFidelidad) {
     whatsappAccountId: entrada.whatsappAccountId,
     etapasApagadas: entrada.etapasApagadas.filter((c) => validas.has(c)),
     topeDiario: Math.min(100, Math.max(1, Math.round(Number(entrada.topeDiario)) || 15)),
+    etapasVistas: ETAPAS.map((e) => e.clave),
   };
 
   const admin = createAdminClient();

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  GRUPOS_DE_ETAPAS,
   ETAPAS,
   ETAPAS_APAGADAS_POR_DEFECTO,
   cuerpoRenderizado,
@@ -278,5 +279,44 @@ describe("registro sin plan", () => {
     expect(registro.cuerpo).not.toContain("{{2}}");
     expect(registro.botones).toEqual([{ type: "URL", text: "Quiero conocer los planes", url: "https://crmbybluee.blue/dashboard/billing" }]);
     expect(etapasDeHoy({ estado: "past_due", accesoDesactivado: false, vencimiento: null }, "2026-10-21")).not.toContain(registro);
+  });
+});
+
+describe("onboarding dentro del plan de fidelidad", () => {
+  const base = { estado: "active", accesoDesactivado: false, vencimiento: "2027-01-10", inicio: "2026-12-01", activacion: "2026-12-10", tieneLinea: true };
+  const claves = (e: Parameters<typeof etapasDeHoy>[0], hoy: string) => etapasDeHoy(e, hoy).map((x) => x.clave);
+
+  it("se cuenta desde el primer pago, no desde el inicio", () => {
+    expect(claves(base, "2026-12-11")).toEqual(["onb_ruta"]);
+    expect(claves(base, "2026-12-13")).toEqual(["onb_agente_ia"]);
+    expect(claves(base, "2026-12-17")).toEqual(["onb_equipo"]);
+    expect(claves(base, "2026-12-24")).toEqual(["onb_vender"]);
+    expect(claves(base, "2026-12-31")).toEqual(["onb_como_vas"]);
+    expect(claves(base, "2026-12-02")).toEqual([]);
+  });
+
+  it("no le llega a demos ni a cuentas vencidas", () => {
+    expect(claves({ ...base, esDemo: true }, "2026-12-11")).toEqual([]);
+    expect(claves({ ...base, estado: "past_due" }, "2026-12-11")).toEqual([]);
+  });
+
+  it("la conexión sigue saliendo solo sin línea; el onboarding sale con o sin línea", () => {
+    const sinLinea = { ...base, inicio: "2026-12-10", tieneLinea: false };
+    expect(claves(sinLinea, "2026-12-12")).toEqual(["conectar_2_dias"]);
+    expect(claves({ ...sinLinea, tieneLinea: true }, "2026-12-12")).toEqual([]);
+    expect(claves(sinLinea, "2026-12-11")).toEqual(["onb_ruta"]);
+  });
+
+  it("todas las etapas están en un grupo, una sola vez", () => {
+    const enGrupos = GRUPOS_DE_ETAPAS.flatMap((g) => g.claves);
+    expect(new Set(enGrupos).size).toBe(enGrupos.length);
+    expect([...enGrupos].sort()).toEqual(ETAPAS.map((e) => e.clave).sort());
+  });
+
+  it("las nuevas no llevan precios y tienen máximo 3 botones", () => {
+    for (const e of ETAPAS.filter((x) => x.nueva)) {
+      expect(e.cuerpo).not.toMatch(/\$\s?\d/);
+      expect(e.botones.length).toBeLessThanOrEqual(3);
+    }
   });
 });

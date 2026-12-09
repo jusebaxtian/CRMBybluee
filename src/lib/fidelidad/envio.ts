@@ -63,22 +63,36 @@ export type ConfigFidelidad = {
   etapasApagadas: string[];
   /** Maximo de mensajes del plan por dia. */
   topeDiario: number;
+  /**
+   * Etapas que ya existian la ultima vez que se guardo el ajuste. Una etapa
+   * `nueva` que no este aqui llega apagada: nada nuevo sale sin marcarlo.
+   */
+  etapasVistas: string[];
 };
+
+const NUEVAS = ETAPAS.filter((e) => e.nueva).map((e) => e.clave);
+const TODAS = ETAPAS.map((e) => e.clave);
 
 export const CONFIG_POR_DEFECTO: ConfigFidelidad = {
   activo: false,
   modo: "prueba",
   telefonoPrueba: "",
   whatsappAccountId: "",
-  etapasApagadas: ETAPAS_APAGADAS_POR_DEFECTO,
+  etapasApagadas: [...ETAPAS_APAGADAS_POR_DEFECTO, ...NUEVAS],
   topeDiario: 15,
+  etapasVistas: TODAS,
 };
 
 export async function leerConfigFidelidad(admin: SupabaseClient = createAdminClient()): Promise<ConfigFidelidad> {
   const { data } = await admin.from("platform_settings").select("value").eq("key", CLAVE_AJUSTE).maybeSingle();
   if (!data?.value) return CONFIG_POR_DEFECTO;
   try {
-    return { ...CONFIG_POR_DEFECTO, ...(JSON.parse(data.value) as Partial<ConfigFidelidad>) };
+    const guardado = JSON.parse(data.value) as Partial<ConfigFidelidad>;
+    const config = { ...CONFIG_POR_DEFECTO, ...guardado };
+    // Ajustes guardados antes de que existiera `etapasVistas` conocian todo menos las nuevas.
+    const vistas = new Set(guardado.etapasVistas ?? TODAS.filter((c) => !NUEVAS.includes(c)));
+    const sinVer = NUEVAS.filter((c) => !vistas.has(c) && !config.etapasApagadas.includes(c));
+    return { ...config, etapasApagadas: [...config.etapasApagadas, ...sinVer], etapasVistas: TODAS };
   } catch {
     return CONFIG_POR_DEFECTO;
   }
@@ -123,7 +137,7 @@ export async function planificar(
     : { data: null };
   const espacioDelAdmin = (linea?.workspace_id as string | undefined) ?? null;
 
-  const [{ data: espacios }, { data: suscripciones }, { data: duenos }, { data: lineas }, { data: demos }, { data: planesDemo }] = await Promise.all([
+  const [{ data: espacios }, { data: suscripciones }, { data: duenos }, { data: lineas }, { data: demos }, { data: planesDemo }, { data: aprobados }] = await Promise.all([
     // Son ~100 espacios; PostgREST corta en 1000 sin avisar, asi que si esto
     // creciera hay que paginar.
     admin.from("workspaces").select("id, name, status, access_disabled, phone, phone_e164, plan_id, created_at, cliente_contact_id"),
@@ -137,7 +151,16 @@ export async function planificar(
       .eq("status", "used")
       .not("workspace_id", "is", null),
     admin.from("plans").select("id").eq("is_demo", true),
+    // Primer pago aprobado de cada espacio: desde ahi se cuenta el onboarding.
+    admin.from("payments").select("workspace_id, created_at, reviewed_at").eq("status", "approved"),
   ]);
+  const primerPago = new Map<string, string>();
+  for (const p of aprobados ?? []) {
+    const cuando = (p.reviewed_at ?? p.created_at) as string | null;
+    if (!cuando) continue;
+    const actual = primerPago.get(p.workspace_id as string);
+    if (!actual || cuando < actual) primerPago.set(p.workspace_id as string, cuando);
+  }
 
   const diasDemoDe = new Map((demos ?? []).map((d) => [d.workspace_id as string, d.dias_demo as number | null]));
   const planDemo = new Set((planesDemo ?? []).map((p) => p.id as string));
@@ -187,6 +210,8 @@ export async function planificar(
     const vencimiento = fin.get(e.id) ?? null;
     const activada = primera.get(e.id);
     const inicio = activada ? fechaBogota(new Date(activada)) : null;
+    const pagadoEl = primerPago.get(e.id);
+    const activacion = pagadoEl ? fechaBogota(new Date(pagadoEl)) : inicio;
     const esDemo = posiblesDemo.has(e.id) && !pagaron.has(e.id);
     // La duracion sale del enlace, o de la distancia entre el inicio y el fin de la prueba.
     const diasDemo = diasDemoDe.get(e.id) ?? (inicio && vencimiento ? diasDespuesDe(inicio, vencimiento) : null);
@@ -207,10 +232,10 @@ export async function planificar(
       }
     }
     for (const etapa of etapasDeHoy(
-      { estado: e.status, accesoDesactivado: !!e.access_disabled, vencimiento, esDemo, diasDemo, inicio, tieneLinea: conLinea.has(e.id) },
+      { estado: e.status, accesoDesactivado: !!e.access_disabled, vencimiento, esDemo, diasDemo, inicio, tieneLinea: conLinea.has(e.id), activacion },
       hoy
     )) {
-      delDia.push({ etapa, periodo: etapa.ancla === "inicio" ? inicio : vencimiento });
+      delDia.push({ etapa, periodo: etapa.ancla === "inicio" ? inicio : etapa.ancla === "activacion" ? activacion : vencimiento });
     }
     if (delDia.length === 0) continue;
 
@@ -477,6 +502,11 @@ async function correr(ahora: Date, pausaMs: number): Promise<ResumenDeCorrida | 
       resumen.omitidos++;
       continue;
     }
+    // Etapa nueva sin plantilla aprobada en Meta: no hay respaldo, espera sin gastar su turno.
+    if (d.etapa.nueva && !(await aprobada(d.etapa.plantilla))) {
+      resumen.omitidos++;
+      continue;
+    }
 
     // Espaciados: que 15 avisos no salgan en el mismo segundo. La pausa va ANTES
     // de reservar: si el proceso se cae durante la espera, no queda una reserva
@@ -551,7 +581,7 @@ async function correr(ahora: Date, pausaMs: number): Promise<ResumenDeCorrida | 
  * ¿Esta aprobada en Meta esta plantilla? Se pregunta una vez por plantilla en
  * cada corrida. Si Meta no responde, se asume que no, y sale el respaldo.
  */
-function consultorDePlantillas(wabaId: string, token: string) {
+export function consultorDePlantillas(wabaId: string, token: string) {
   const cache = new Map<string, Promise<boolean>>();
   return (nombre: string) => {
     if (!cache.has(nombre)) {

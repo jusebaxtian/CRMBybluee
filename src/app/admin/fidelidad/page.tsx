@@ -7,11 +7,13 @@ import { FidelidadConfigPanel } from "@/components/admin/fidelidad-config";
 import { ReferidosRevision } from "@/components/admin/referidos-revision";
 import { TOPE_REFERIDOS } from "@/lib/referidos/estado";
 import { ClientesPorEstadoPanel } from "@/components/admin/clientes-por-estado";
+import { RutaOnboarding } from "@/components/admin/ruta-onboarding";
 import { cargarClientesPorEstado } from "@/lib/fidelidad/clientes-por-estado";
 import { aplicarFrenos, calidadDeLaLinea, leerConfigFidelidad, planificar } from "@/lib/fidelidad/envio";
 import {
   DIAS_PARA_LA_BAJA,
   ETAPAS,
+  GRUPOS_DE_ETAPAS,
   RESPUESTA_BAJA,
   RESPUESTA_VOLVER,
   diasDespuesDe,
@@ -28,6 +30,24 @@ const ESTILO_ESTADO: Record<string, string> = {
   enviando: "bg-warning/15 text-warning",
   fallido: "bg-error/15 text-error",
 };
+
+/** Estado de cada plantilla en la cuenta de Meta de la linea elegida; null si no se pudo preguntar. */
+async function estadosEnMeta(admin: ReturnType<typeof createAdminClient>, whatsappAccountId: string): Promise<Map<string, string> | null> {
+  if (!whatsappAccountId) return null;
+  const { data: cuenta } = await admin.from("whatsapp_accounts").select("waba_id, access_token").eq("id", whatsappAccountId).maybeSingle();
+  if (!cuenta?.waba_id || !cuenta.access_token) return null;
+  try {
+    const r = await fetch(`https://graph.facebook.com/v21.0/${cuenta.waba_id}/message_templates?fields=name,status,language&limit=500`, {
+      headers: { Authorization: `Bearer ${cuenta.access_token}` },
+      cache: "no-store",
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { data?: { name: string; status: string; language: string }[] };
+    return new Map((j.data ?? []).filter((t) => t.language === "es").map((t) => [t.name, t.status]));
+  } catch {
+    return null;
+  }
+}
 
 export default async function FidelidadPage() {
   const supabase = await createClient();
@@ -49,7 +69,24 @@ export default async function FidelidadPage() {
         .order("connected_at")
     : { data: null };
 
-  const plan = await planificar(admin, ahora, config);
+  const [plan, estadoMeta] = await Promise.all([planificar(admin, ahora, config), estadosEnMeta(admin, config.whatsappAccountId)]);
+  const etapaDe = new Map(ETAPAS.map((e) => [e.clave, e]));
+  const gruposDeEtapas = GRUPOS_DE_ETAPAS.map((g) => ({
+    titulo: g.titulo,
+    descripcion: g.descripcion,
+    etapas: g.claves
+      .map((c) => etapaDe.get(c))
+      .filter((e) => !!e)
+      .map((e) => ({
+        clave: e.clave,
+        titulo: e.titulo,
+        categoria: e.categoria,
+        plantilla: e.plantilla,
+        nueva: !!e.nueva,
+        estadoMeta: estadoMeta?.get(e.plantilla) ?? null,
+      })),
+  }));
+  const rutaOnboarding = GRUPOS_DE_ETAPAS[0].claves.map((c) => etapaDe.get(c)).filter((e) => !!e);
   const espacioDelAdmin = plan.espacioDelAdmin;
   // Misma regla que el envio real: calidad de la linea y tope del dia.
   const calidad = config.whatsappAccountId ? await calidadDeLaLinea(admin, config.whatsappAccountId) : null;
@@ -134,8 +171,8 @@ export default async function FidelidadPage() {
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Plan de fidelidad</h1>
         <p className="mt-1 text-sm text-muted">
-          Los mensajes que Bybluee les manda a sus clientes según el ciclo de su plan: bienvenida, avisos de vencimiento
-          y recuperación. Salen entre las 9:00 y las 18:00 de Bogotá, una vez por cliente y periodo, y como máximo uno al
+          Los mensajes que Bybluee les manda a sus clientes según el ciclo de su plan: onboarding de los primeros 21 días
+          (capacitaciones y servicios de pago), avisos de vencimiento y recuperación. Salen entre las 9:00 y las 18:00 de Bogotá, una vez por cliente y periodo, y como máximo uno al
           día. Las etiquetas de «no seguimiento» no los frenan.
         </p>
         <p className="mt-2 text-sm">
@@ -164,8 +201,11 @@ export default async function FidelidadPage() {
           id: l.id,
           etiqueta: l.label ? `${l.display_phone_number} · ${l.label}` : l.display_phone_number,
         }))}
-        etapas={ETAPAS.map((e) => ({ clave: e.clave, titulo: e.titulo, categoria: e.categoria, plantilla: e.plantilla }))}
+        grupos={gruposDeEtapas}
+        metaConsultada={!!estadoMeta}
       />
+
+      <RutaOnboarding etapas={rutaOnboarding} apagadas={config.etapasApagadas} estadoMeta={estadoMeta} />
 
       <section className="rounded-xl border border-border bg-surface p-5">
         <p className="mb-1 text-sm font-medium text-foreground">Qué saldría hoy ({hoy})</p>

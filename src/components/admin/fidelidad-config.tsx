@@ -6,18 +6,38 @@ import { CheckCircle2, Send } from "lucide-react";
 import { enviarEjemploDeFidelidad, guardarConfigFidelidad } from "@/app/actions/fidelidad";
 import type { ConfigFidelidad } from "@/lib/fidelidad/envio";
 
-export type EtapaOpcion = { clave: string; titulo: string; categoria: string; plantilla: string };
+export type EtapaOpcion = {
+  clave: string;
+  titulo: string;
+  categoria: string;
+  plantilla: string;
+  nueva?: boolean;
+  /** Estado de la plantilla en Meta: APPROVED, PENDING, REJECTED... o null si no existe. */
+  estadoMeta?: string | null;
+};
+export type GrupoOpcion = { titulo: string; descripcion: string; etapas: EtapaOpcion[] };
+
+const ESTADO_META: Record<string, { texto: string; clase: string }> = {
+  APPROVED: { texto: "Aprobada", clase: "bg-success/15 text-success" },
+  PENDING: { texto: "En revisión", clase: "bg-warning/15 text-warning" },
+  REJECTED: { texto: "Rechazada", clase: "bg-error/15 text-error" },
+  PAUSED: { texto: "Pausada", clase: "bg-error/15 text-error" },
+  DISABLED: { texto: "Desactivada", clase: "bg-error/15 text-error" },
+};
 export type LineaOpcion = { id: string; etiqueta: string };
 
 /** Ajuste del plan de fidelidad: encendido, modo, linea y etapas. */
 export function FidelidadConfigPanel({
   inicial,
   lineas,
-  etapas,
+  grupos,
+  metaConsultada,
 }: {
   inicial: ConfigFidelidad;
   lineas: LineaOpcion[];
-  etapas: EtapaOpcion[];
+  grupos: GrupoOpcion[];
+  /** false si no se pudo preguntar a Meta (sin línea elegida o Meta no respondió). */
+  metaConsultada: boolean;
 }) {
   const router = useRouter();
   const [guardando, guardar] = useTransition();
@@ -102,9 +122,13 @@ export function FidelidadConfigPanel({
       </div>
 
       <div className="mt-5">
-        <p className="mb-2 text-xs font-medium text-muted">Etapas</p>
+        <p className="mb-2 text-xs font-medium text-muted">Etapas (marca las que quieres que salgan)</p>
+        {grupos.map((g) => (
+        <div key={g.titulo} className="mb-4">
+        <p className="text-sm font-semibold text-foreground">{g.titulo}</p>
+        <p className="mb-2 text-[11px] text-muted">{g.descripcion}</p>
         <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
-          {etapas.map((e) => (
+          {g.etapas.map((e) => (
             <li key={e.clave} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
               <label className="flex flex-1 cursor-pointer items-center gap-2 text-foreground">
                 <input
@@ -114,7 +138,17 @@ export function FidelidadConfigPanel({
                   className="h-4 w-4 accent-[var(--color-primary)]"
                 />
                 {e.titulo}
+                {e.nueva && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">NUEVA</span>}
               </label>
+              <code className="hidden text-[11px] text-muted md:inline">{e.plantilla}</code>
+              {metaConsultada &&
+                (e.estadoMeta ? (
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${ESTADO_META[e.estadoMeta]?.clase ?? "bg-border text-muted"}`}>
+                    {ESTADO_META[e.estadoMeta]?.texto ?? e.estadoMeta}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-border px-2 py-0.5 text-[11px] font-medium text-muted">Por crear en Meta</span>
+                ))}
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   e.categoria === "MARKETING" ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary"
@@ -124,7 +158,7 @@ export function FidelidadConfigPanel({
               </span>
               <button
                 type="button"
-                disabled={probando}
+                disabled={probando || (metaConsultada && e.estadoMeta !== "APPROVED")}
                 onClick={() =>
                   probar(async () => {
                     setError(null);
@@ -142,9 +176,12 @@ export function FidelidadConfigPanel({
             </li>
           ))}
         </ul>
+        </div>
+        ))}
         <p className="mt-2 text-[11px] leading-relaxed text-muted">
           «Enviarme ejemplo» manda la plantilla a tu teléfono de prueba con datos inventados. No toca a ningún cliente.
-          Guarda antes de probar si cambiaste la línea o el teléfono.
+          Guarda antes de probar si cambiaste la línea o el teléfono. Las etapas NUEVAS llegan desmarcadas y, aunque las
+          marques, no salen hasta que Meta apruebe su plantilla.
         </p>
       </div>
 

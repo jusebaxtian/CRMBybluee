@@ -16,7 +16,7 @@ export type Categoria = "UTILITY" | "MARKETING";
 export type Boton = { type: "URL" | "QUICK_REPLY"; text: string; url?: string };
 
 /** A que se cuentan los dias de una etapa. */
-export type Ancla = "vencimiento" | "inicio" | "ninguna";
+export type Ancla = "vencimiento" | "inicio" | "activacion" | "ninguna";
 
 export type Etapa = {
   clave: string;
@@ -24,7 +24,10 @@ export type Etapa = {
   titulo: string;
   /** Dias respecto al ancla: -7 es "7 dias antes", 4 es "4 dias despues". null = no depende de la fecha. */
   dia: number | null;
-  /** "vencimiento": fin del plan (o del demo). "inicio": dia en que empezo la cuenta. */
+  /**
+   * "vencimiento": fin del plan (o del demo). "inicio": dia en que empezo la cuenta.
+   * "activacion": dia de su primer pago aprobado (o el inicio, si nunca paso por pagos).
+   */
   ancla: Ancla;
   /** A quien le sirve: clientes que pagan, cuentas demo sin pago, o ambos. */
   aplica: "normal" | "demo" | "ambos";
@@ -43,6 +46,16 @@ export type Etapa = {
    * se envia esta, para que el cliente no se quede sin su aviso.
    */
   respaldo?: { plantilla: string; cuerpo: string; botones: Boton[] };
+  /** Solo sale si el cliente todavia no conecto ninguna linea de WhatsApp. */
+  soloSinLinea?: boolean;
+  /**
+   * Etapa nueva: llega APAGADA al plan hasta que se marque en el Admin, y no sale
+   * mientras su plantilla no este aprobada en Meta (no tiene respaldo).
+   */
+  nueva?: boolean;
+  /** Onboarding: lo que enseña gratis y lo que ofrece de pago, para el Admin. */
+  videos?: string[];
+  ofrece?: string[];
 };
 
 const RENOVAR = "https://crmbybluee.blue/dashboard/billing";
@@ -53,6 +66,11 @@ const EJ_SALUDO = "Carlos (Tienda Angelita)";
 const btnRenovar: Boton = { type: "URL", text: "Renovar mi plan", url: RENOVAR };
 const btnActivar: Boton = { type: "URL", text: "Activar mi plan", url: RENOVAR };
 const btnConectar: Boton = { type: "URL", text: "Conectar mi número", url: CONECTAR };
+const CAPACITACIONES = "https://crmbybluee.blue/dashboard/tutoriales";
+export const RESPUESTA_INGENIERO = "Quiero un ingeniero";
+const btnCapacitaciones: Boton = { type: "URL", text: "Ver mis capacitaciones", url: CAPACITACIONES };
+const btnServicios: Boton = { type: "URL", text: "Ver Servicios de Pago", url: CAPACITACIONES };
+const btnIngeniero: Boton = { type: "QUICK_REPLY", text: RESPUESTA_INGENIERO };
 
 export const ETAPAS: Etapa[] = [
   {
@@ -113,6 +131,7 @@ Entra, conecta tu número y pruébalo con tus propios clientes. Si tienes dudas,
   },
   {
     clave: "conectar_2_dias",
+    soloSinLinea: true,
     plantilla: "fidelidad_conectar_2_dias",
     titulo: "2 días después de empezar, sin línea conectada",
     dia: 2,
@@ -130,6 +149,7 @@ Conéctalo en unos 5 minutos desde Configuración. Si algo se te complica, respo
   },
   {
     clave: "conectar_7_dias",
+    soloSinLinea: true,
     plantilla: "fidelidad_conectar_7_dias",
     titulo: "7 días después de empezar, sin línea conectada",
     dia: 7,
@@ -142,6 +162,115 @@ Conéctalo en unos 5 minutos desde Configuración. Si algo se te complica, respo
 
 Si te trabaste, podemos hacer la conexión contigo paso a paso. Responde «AYUDA» y coordinamos.`,
     botones: [btnConectar],
+  },
+  // ── Onboarding: los primeros 21 dias desde que paga. Dia 0 es la bienvenida y
+  // dia 2 el recordatorio de conexion; estas completan la ruta.
+  {
+    clave: "onb_ruta",
+    plantilla: "onb_ruta_arranque",
+    titulo: "Onboarding · día 1: tu ruta de arranque",
+    dia: 1,
+    ancla: "activacion",
+    aplica: "normal",
+    prio: 3,
+    categoria: "UTILITY",
+    nueva: true,
+    videos: ["Bienvenida y Reconocimiento de la Plataforma", "Guía Para Tus primeras semanas"],
+    ofrece: [],
+    ejemplos: [EJ_SALUDO],
+    cuerpo: `¡Arrancamos, {{1}}! 🚀
+
+Para que tu CRM quede trabajando esta misma semana, sigue esta ruta:
+
+1️⃣ Mira el video de bienvenida (4 min)
+2️⃣ Conecta tu WhatsApp a la API oficial
+3️⃣ Configura tu agente de IA
+
+Todo está en Capacitaciones, gratis y paso a paso. Te vamos a acompañar por aquí en cada paso. 🙌`,
+    botones: [btnCapacitaciones],
+  },
+  {
+    clave: "onb_agente_ia",
+    plantilla: "onb_agente_ia",
+    titulo: "Onboarding · día 3: tu agente de IA",
+    dia: 3,
+    ancla: "activacion",
+    aplica: "normal",
+    prio: 3,
+    categoria: "MARKETING",
+    nueva: true,
+    videos: ["Agente de IA - API KEY de AI", "Plantillas: Como crearlas"],
+    ofrece: ["Ingeniero especializado por Horas"],
+    ejemplos: [EJ_SALUDO],
+    cuerpo: `Hola {{1}}, ¿ya tienes a tu agente de IA respondiendo por ti? 🤖
+
+Es el que atiende a tus clientes 24/7 mientras tú vendes. En Capacitaciones tienes el paso a paso para configurarlo y crear tus plantillas.
+
+¿No tienes tiempo? Nuestro ingeniero te lo deja configurado con la información de tu negocio.`,
+    botones: [btnCapacitaciones, btnIngeniero],
+  },
+  {
+    clave: "onb_equipo",
+    plantilla: "onb_equipo",
+    titulo: "Onboarding · día 7: suma a tu equipo",
+    dia: 7,
+    ancla: "activacion",
+    aplica: "normal",
+    prio: 3,
+    categoria: "MARKETING",
+    nueva: true,
+    videos: ["Invita A Tu Equipo Y Asigna Chats", "La Bandeja A Fondo"],
+    ofrece: ["Compras mas Usuarios/Agentes para tu sistema", "Te hace falta mas Números APIs? Contrata adicionales"],
+    ejemplos: [EJ_SALUDO],
+    cuerpo: `¡Primera semana cumplida, {{1}}! ✅
+
+Ahora suma a tu equipo: invita a tus asesores y reparte los chats para que ningún cliente se quede sin respuesta (video de 3 min).
+
+¿Te quedan cortos los usuarios o necesitas otro número de WhatsApp? Agrégalos desde Servicios de Pago, sin cambiar de plan.`,
+    botones: [btnCapacitaciones, btnServicios],
+  },
+  {
+    clave: "onb_vender",
+    plantilla: "onb_vender",
+    titulo: "Onboarding · día 14: vende más",
+    dia: 14,
+    ancla: "activacion",
+    aplica: "normal",
+    prio: 3,
+    categoria: "MARKETING",
+    nueva: true,
+    videos: ["Importa Tu Base de Datos Desde Excel", "Tu Primera Campaña Masiva"],
+    ofrece: ["Crea Pautas Campañas Publicitarias en Facebook e Instagram", "Verifica tu Portafolio Comercial"],
+    ejemplos: [EJ_SALUDO],
+    cuerpo: `Hola {{1}}, tu CRM ya está listo para vender. 💰
+
+1️⃣ Importa tu base de clientes desde Excel
+2️⃣ Lanza tu primera campaña masiva
+
+¿Quieres que te lleguen clientes nuevos? Te creamos la pauta en Facebook e Instagram conectada directo a tu WhatsApp.`,
+    botones: [btnCapacitaciones, { type: "QUICK_REPLY", text: "Quiero pauta" }],
+  },
+  {
+    clave: "onb_como_vas",
+    plantilla: "onb_como_vas",
+    titulo: "Onboarding · día 21: ¿cómo vas?",
+    dia: 21,
+    ancla: "activacion",
+    aplica: "normal",
+    prio: 3,
+    categoria: "MARKETING",
+    nueva: true,
+    videos: [],
+    ofrece: ["Ingeniero especializado por Horas"],
+    ejemplos: [EJ_SALUDO],
+    cuerpo: `Hola {{1}}, ya llevas 3 semanas con Bybluee. 🙌
+
+Cuéntanos con un toque: ¿cómo te va con tu CRM?`,
+    botones: [
+      { type: "QUICK_REPLY", text: "Todo va bien" },
+      { type: "QUICK_REPLY", text: "Necesito ayuda" },
+      btnIngeniero,
+    ],
   },
   {
     clave: "demo_termina_manana",
@@ -441,6 +570,8 @@ export type EspacioDelCiclo = {
   inicio?: string | null;
   /** ¿Ya conecto alguna linea de WhatsApp? */
   tieneLinea?: boolean;
+  /** Dia (Bogota) de su primer pago aprobado; si nunca paso por pagos, el inicio. */
+  activacion?: string | null;
 };
 
 /**
@@ -459,7 +590,8 @@ export type EspacioDelCiclo = {
  * nunca pago no se le dice "renueva". Solo comparte el ultimo aviso.
  *
  * La conexion se cuenta desde que empezo la cuenta y solo sale mientras no haya
- * ninguna linea conectada y la cuenta siga activa.
+ * ninguna linea conectada y la cuenta siga activa. El onboarding se cuenta desde
+ * el primer pago y tambien exige la cuenta activa.
  */
 export function etapasDeHoy(espacio: EspacioDelCiclo, hoy: string): Etapa[] {
   if (espacio.accesoDesactivado) return [];
@@ -471,9 +603,11 @@ export function etapasDeHoy(espacio: EspacioDelCiclo, hoy: string): Etapa[] {
     if (etapa.aplica === "normal" && demo) continue;
     if (etapa.aplica === "demo" && !demo) continue;
 
-    if (etapa.ancla === "inicio") {
-      if (!espacio.inicio || espacio.tieneLinea || espacio.estado !== "active") continue;
-      if (diasDespuesDe(espacio.inicio, hoy) === etapa.dia) salida.push(etapa);
+    if (etapa.ancla === "inicio" || etapa.ancla === "activacion") {
+      const desde = etapa.ancla === "inicio" ? espacio.inicio : espacio.activacion;
+      if (!desde || espacio.estado !== "active") continue;
+      if (etapa.soloSinLinea && espacio.tieneLinea) continue;
+      if (diasDespuesDe(desde, hoy) === etapa.dia) salida.push(etapa);
       continue;
     }
 
@@ -526,3 +660,28 @@ export function frenoDeCalidad(calidad: string | null | undefined, categoria: Ca
   if (categoria === "MARKETING") return "Línea en calidad media: se frena Marketing";
   return null;
 }
+
+/** Como se agrupan las etapas en el Admin, en orden de aparicion para el cliente. */
+export const GRUPOS_DE_ETAPAS: { titulo: string; descripcion: string; claves: string[] }[] = [
+  {
+    titulo: "Onboarding · primeros 21 días",
+    descripcion:
+      "Desde que el cliente paga: lo lleva a Capacitaciones (videos gratis) y en el momento justo le ofrece los Servicios de Pago.",
+    claves: ["bienvenida", "onb_ruta", "conectar_2_dias", "onb_agente_ia", "conectar_7_dias", "onb_equipo", "onb_vender", "onb_como_vas"],
+  },
+  {
+    titulo: "Registro y demo",
+    descripcion: "Cuentas que se registraron solas o entraron con un enlace demo.",
+    claves: ["registro_sin_plan", "demo_bienvenida", "demo_termina_manana", "demo_termino"],
+  },
+  {
+    titulo: "Antes de vencer",
+    descripcion: "Recordatorios de renovación mientras el plan sigue activo.",
+    claves: ["vence_7_dias", "vence_2_dias", "vence_hoy"],
+  },
+  {
+    titulo: "Recuperación · después de vencer",
+    descripcion: "Para que vuelva: motivo, hora de asesoría gratis y último aviso.",
+    claves: ["vencio_ayer", "sin_plan_4_dias", "sin_plan_7_dias", "sin_plan_15_dias", "ultimo_aviso_30_dias"],
+  },
+];
