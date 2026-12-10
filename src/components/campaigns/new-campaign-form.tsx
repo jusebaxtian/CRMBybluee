@@ -3,7 +3,8 @@
 import { useActionState, useEffect, useState } from "react";
 import { VistaPreviaPlantilla, type PlantillaParaVista } from "@/components/templates/vista-previa-plantilla";
 import { Info, Users } from "lucide-react";
-import { createCampaign, updateCampaign, uploadCampaignMedia, previewAudienceCount } from "@/app/actions/campaigns";
+import { createCampaign, updateCampaign, uploadCampaignMedia, previewAudienceCount, limiteDeEnvio } from "@/app/actions/campaigns";
+import { evaluarLimite, type LimiteDeLinea } from "@/lib/campaigns/limite-envio";
 import { ESTILO_ETAPA, ETAPAS } from "@/lib/leads/etapas";
 import { costoEstimadoCop, esCategoriaConocida, NOMBRE_CATEGORIA, TARIFA_PLANTILLA_COP } from "@/lib/whatsapp/costo-plantilla";
 
@@ -111,6 +112,25 @@ export function NewCampaignForm({
 
   const [audienceCount, setAudienceCount] = useState<number | null>(null);
   const [countLoading, setCountLoading] = useState(false);
+
+  // Limite de envios de Meta de la linea elegida (se consulta al cambiar de linea).
+  const [limiteLinea, setLimiteLinea] = useState<LimiteDeLinea | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    setLimiteLinea(null);
+    limiteDeEnvio(whatsappAccountId || null)
+      .then((l) => vigente && setLimiteLinea(l))
+      .catch(() => vigente && setLimiteLinea({ tipo: "desconocido" }));
+    return () => {
+      vigente = false;
+    };
+  }, [whatsappAccountId]);
+  const evaluacion =
+    sendType === "template" && limiteLinea && audienceCount !== null && !countLoading
+      ? evaluarLimite(limiteLinea, audienceCount)
+      : null;
+  const excedeLimite = evaluacion?.estado === "excede";
+  const fmt = (x: number) => x.toLocaleString("es-CO");
 
   function toggleTag(list: string[], setList: (ids: string[]) => void, tagId: string) {
     setList(list.includes(tagId) ? list.filter((id) => id !== tagId) : [...list, tagId]);
@@ -536,6 +556,49 @@ export function NewCampaignForm({
               </p>
             </>
           )}
+          {sendType === "template" && (
+            <div className="mt-2 border-t border-border pt-2">
+              <p className="font-medium text-foreground">Límite de envíos en Meta</p>
+              {limiteLinea === null || countLoading || audienceCount === null ? (
+                <p className="mt-0.5 text-muted">Consultando el límite de tu línea...</p>
+              ) : evaluacion?.estado === "desconocido" ? (
+                <p className="mt-0.5 text-muted">No se pudo consultar el límite de esta línea en Meta.</p>
+              ) : evaluacion?.estado === "sin_limite" ? (
+                <p className="mt-0.5 text-muted">Tu línea no tiene límite diario de envíos en Meta.</p>
+              ) : evaluacion && evaluacion.limite !== null ? (
+                <>
+                  <p className="mt-0.5 text-foreground">
+                    Tu límite en Meta es de <b>{fmt(evaluacion.limite)}</b> contactos por día. Lo recomendado es máximo{" "}
+                    <b>
+                      {fmt(evaluacion.recomendadoMin!)} a {fmt(evaluacion.recomendadoMax!)}
+                    </b>{" "}
+                    por envío (40 % a 60 % del límite) para cuidar la calidad de tu línea.
+                  </p>
+                  {evaluacion.usadoHoy > 0 && (
+                    <p className="text-muted">
+                      En las últimas 24 h ya le escribiste a {fmt(evaluacion.usadoHoy)}; te quedan {fmt(evaluacion.disponibleHoy!)} hoy.
+                    </p>
+                  )}
+                  {evaluacion.estado === "recomendado" ? (
+                    <p className="mt-1 font-medium text-emerald-500">
+                      ✓ {fmt(audienceCount)} contactos: dentro de lo recomendado.
+                    </p>
+                  ) : evaluacion.estado === "alto" ? (
+                    <p className="mt-1 font-medium text-amber-500">
+                      ⚠ {fmt(audienceCount)} contactos: está dentro de tu límite y se puede enviar, pero pasa lo recomendado. Si puedes,
+                      divídela en dos campañas.
+                    </p>
+                  ) : (
+                    <p className="mt-1 font-medium text-red-400">
+                      ✕ {fmt(audienceCount)} contactos pasa tu límite de {fmt(evaluacion.limite)}. Meta no deja enviar por encima del
+                      límite: divide la audiencia (por etiqueta, etapa o fecha) en campañas de máximo{" "}
+                      {fmt(evaluacion.recomendadoMax!)} y envíalas en días distintos.
+                    </p>
+                  )}
+                </>
+              ) : null}
+            </div>
+          )}
         </div>
         {sendMode === "now" ? (
           <p className="text-xs text-muted">
@@ -567,7 +630,7 @@ export function NewCampaignForm({
 
       <button
         type="submit"
-        disabled={pending || uploading || (sendType === "template" && plantillasDeLinea.length === 0)}
+        disabled={pending || uploading || excedeLimite || (sendType === "template" && plantillasDeLinea.length === 0)}
         className="mt-2 rounded-[10px] bg-primary px-4 py-[10px] text-[12.5px] font-bold text-white hover:bg-primary-hover disabled:opacity-50"
       >
         {pending ? "Guardando..." : mode === "edit" ? "Guardar cambios" : "Crear campaña"}

@@ -1,3 +1,4 @@
+import { LIMITE_POR_TRAMO } from "@/lib/campaigns/limite-envio";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { textoDeSincronizacion } from "@/lib/whatsapp/coexistencia";
 import { getPhoneNumberStatus, getPortafolioDeLaCuenta, getWabaStatus, tramoEfectivo } from "@/lib/whatsapp/graph";
@@ -179,16 +180,6 @@ export function estadoDeVerificacion(valor: string | undefined): ConexionApi["ne
 }
 
 export type Conexiones = { conexiones: ConexionApi[]; maxPermitidoPlan: number };
-
-/** Tramo de mensajeria de Meta -> conversaciones por 24 h. */
-const LIMITE_POR_TRAMO: Record<string, number> = {
-  TIER_50: 50,
-  TIER_250: 250,
-  TIER_1K: 1_000,
-  TIER_2K: 2_000,
-  TIER_10K: 10_000,
-  TIER_100K: 100_000,
-};
 
 const CALIDAD: Record<string, ConexionApi["calidad"]> = {
   GREEN: "alta",

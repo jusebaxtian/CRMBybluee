@@ -11,6 +11,8 @@ import { toPublicUrl } from "@/lib/supabase/config";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { esEtapa } from "@/lib/leads/etapas";
 import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
+import { errorDeLimite, LIMITE_POR_TRAMO, type LimiteDeLinea } from "@/lib/campaigns/limite-envio";
+import { getPhoneNumberStatus, getWabaStatus, tramoEfectivo } from "@/lib/whatsapp/graph";
 
 function readAudienceParams(formData: FormData, sendType: "template" | "free_text"): AudienceParams {
   return {
@@ -113,6 +115,53 @@ async function plantillaSirveParaLinea(
   return null;
 }
 
+/**
+ * Limite de envios de Meta de la linea desde la que sale la campaña, y cuantas
+ * personas distintas ya recibieron plantilla en las ultimas 24 h. Si Meta no
+ * responde se devuelve "desconocido" y no se bloquea nada.
+ */
+async function leerLimiteDeLinea(
+  supabase: SupabaseClient,
+  workspaceId: string,
+  whatsappAccountId: string | null
+): Promise<LimiteDeLinea> {
+  const consulta = supabase
+    .from("whatsapp_accounts")
+    .select("id, phone_number_id, waba_id, access_token")
+    .eq("workspace_id", workspaceId);
+  const { data: linea } = whatsappAccountId
+    ? await consulta.eq("id", whatsappAccountId).maybeSingle()
+    : await consulta.neq("status", "frozen").order("connected_at").limit(1).maybeSingle();
+  if (!linea?.phone_number_id || !linea.access_token) return { tipo: "desconocido" };
+
+  try {
+    const [numero, waba, uso] = await Promise.all([
+      getPhoneNumberStatus(linea.phone_number_id, linea.access_token),
+      linea.waba_id ? getWabaStatus(linea.waba_id, linea.access_token).catch(() => null) : Promise.resolve(null),
+      supabase.rpc("dashboard_uso_diario", { p_workspace_id: workspaceId }),
+    ]);
+    const tramo = tramoEfectivo(numero?.messaging_limit_tier, waba?.whatsapp_business_manager_messaging_limit);
+    if (!tramo || !(tramo in LIMITE_POR_TRAMO)) return { tipo: "desconocido" };
+    const limite = LIMITE_POR_TRAMO[tramo];
+    if (limite === null) return { tipo: "sin_limite" };
+    const usadoHoy = Number(
+      ((uso.data ?? []) as { whatsapp_account_id: string | null; contactos: number }[]).find(
+        (u) => u.whatsapp_account_id === linea.id
+      )?.contactos ?? 0
+    );
+    return { tipo: "limite", limite, usadoHoy };
+  } catch {
+    return { tipo: "desconocido" };
+  }
+}
+
+/** Para el formulario: el limite de la linea elegida, para avisar antes de crear. */
+export async function limiteDeEnvio(whatsappAccountId: string | null): Promise<LimiteDeLinea> {
+  const ctx = await requireWorkspace();
+  if ("error" in ctx) return { tipo: "desconocido" };
+  return leerLimiteDeLinea(ctx.supabase, ctx.workspaceId, whatsappAccountId);
+}
+
 export async function createCampaign(_prevState: unknown, formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const sendType = String(formData.get("sendType") ?? "template") as "template" | "free_text";
@@ -143,6 +192,14 @@ export async function createCampaign(_prevState: unknown, formData: FormData) {
     if (errorPlantilla) return { error: errorPlantilla };
   }
 
+  const { contactIds, matchedBeforeWindow } = await resolveCampaignAudience(supabase, workspaceId, audienceParams);
+
+  // Por encima del limite de Meta la campaña no se crea: Meta rechazaria el resto.
+  if (sendType === "template" && contactIds.length > 0) {
+    const errorLimite = errorDeLimite(await leerLimiteDeLinea(supabase, workspaceId, whatsappAccountId), contactIds.length);
+    if (errorLimite) return { error: errorLimite };
+  }
+
   const { data: campaign, error } = await supabase
     .from("campaigns")
     .insert({
@@ -171,8 +228,6 @@ export async function createCampaign(_prevState: unknown, formData: FormData) {
     .single();
 
   if (error || !campaign) return { error: error?.message ?? "Error al crear la campaña." };
-
-  const { contactIds, matchedBeforeWindow } = await resolveCampaignAudience(supabase, workspaceId, audienceParams);
 
   // Creating a campaign with 0 recipients is never useful and, for
   // free-text sends, almost always means the audience matched contacts
@@ -265,6 +320,11 @@ export async function updateCampaign(campaignId: string, _prevState: unknown, fo
         "(mensaje libre solo se puede enviar a quien te escribió en las últimas 24h). " +
         "Usa una plantilla aprobada para llegar a contactos que nunca te han escrito.",
     };
+  }
+
+  if (sendType === "template") {
+    const errorLimite = errorDeLimite(await leerLimiteDeLinea(supabase, workspaceId, whatsappAccountId), contactIds.length);
+    if (errorLimite) return { error: errorLimite };
   }
 
   const { error } = await supabase
