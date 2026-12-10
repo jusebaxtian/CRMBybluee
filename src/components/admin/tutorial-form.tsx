@@ -18,6 +18,7 @@ export type TutorialAdmin = {
   duracion: string | null;
   orden: number;
   activo: boolean;
+  en_bienvenida?: boolean;
 };
 
 const INPUT =
@@ -73,6 +74,13 @@ function Campos({ t, cursos }: { t?: TutorialAdmin; cursos: CursoOpcion[] }) {
           </select>
         </label>
       )}
+      <label className="flex items-start gap-2 text-sm text-muted">
+        <input type="checkbox" name="enBienvenida" defaultChecked={t?.en_bienvenida ?? false} className="mt-0.5" />
+        <span>
+          <span className="font-medium text-foreground">Mostrar en la ventana de bienvenida</span> — el aviso que ve el cliente al
+          entrar por primera vez. Máximo 3 videos, solo capacitaciones incluidas (no lecciones de curso).
+        </span>
+      </label>
       <p className="text-[11px] text-muted">
         YouTube (incluidos videos &quot;no listados&quot;) se reproduce dentro de la plataforma; cualquier otra URL abre en una pestaña nueva.
       </p>
@@ -132,6 +140,11 @@ export function FilaTutorial({ t, cursos = [] }: { t: TutorialAdmin; cursos?: Cu
         <p className="truncate text-sm font-medium text-foreground">
           {t.titulo}
           {!t.activo && <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-[10px] text-muted">Oculto</span>}
+          {t.en_bienvenida && (
+            <span className="ml-2 rounded-full border border-primary/50 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+              En bienvenida
+            </span>
+          )}
         </p>
         <p className="truncate text-xs text-muted">
           {etiquetaModulo(t.modulo)} · {t.duracion ?? "—"} · {yt ? "YouTube embebido" : "Enlace externo"} ·{" "}

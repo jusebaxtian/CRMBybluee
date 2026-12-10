@@ -177,14 +177,23 @@ export default async function DashboardLayout({
     : { data: 0 };
   const unreadMessagesCount = Number(noLeidos ?? 0);
 
-  // Tutoriales destacados para la ventana de bienvenida (primer ingreso).
+  // Videos de la ventana de bienvenida (primer ingreso): los que el
+  // administrador marco en Admin > Capacitaciones (0202). Si no marco ninguno,
+  // los 3 primeros incluidos por orden; nunca lecciones de un curso de pago.
   const { data: tutorialesDestacados } = await supabase
     .from("tutoriales")
-    .select("id, titulo, descripcion, url, modulo, duracion")
+    .select("id, titulo, descripcion, url, modulo, duracion, en_bienvenida")
     .eq("activo", true)
+    .is("curso_id", null)
+    .order("en_bienvenida", { ascending: false })
     .order("orden")
     .order("created_at")
-    .limit(3);
+    .limit(3)
+    .then((r) => {
+      const filas = r.data ?? [];
+      const elegidos = filas.filter((t) => t.en_bienvenida);
+      return { data: elegidos.length > 0 ? elegidos : filas };
+    });
 
   const { data: supportSettings } = await supabase
     .from("platform_settings")

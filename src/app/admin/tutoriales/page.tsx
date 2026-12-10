@@ -9,7 +9,7 @@ export default async function AdminTutorialesPage() {
   const [{ data: tutoriales }, { data: cursos }, { count: pendientes }] = await Promise.all([
     supabase
       .from("tutoriales")
-      .select("id, titulo, descripcion, url, modulo, duracion, orden, activo, curso_id")
+      .select("id, titulo, descripcion, url, modulo, duracion, orden, activo, curso_id, en_bienvenida")
       .order("orden")
       .order("created_at"),
     supabase
@@ -26,8 +26,39 @@ export default async function AdminTutorialesPage() {
     lecciones: (tutoriales ?? []).filter((t) => t.curso_id === c.id).length,
   }));
 
+  // Lo mismo que ve el cliente al primer ingreso (ver app/dashboard/layout.tsx).
+  const elegidos = (tutoriales ?? []).filter((t) => t.en_bienvenida && t.activo);
+  const enBienvenida = elegidos.length > 0 ? elegidos : (tutoriales ?? []).filter((t) => t.activo && !t.curso_id).slice(0, 3);
+
   return (
     <div className="flex flex-col gap-6">
+      <div className="rounded-xl border border-border bg-surface p-6">
+        <h2 className="mb-1 text-lg font-semibold text-foreground">Ventana de bienvenida</h2>
+        <p className="mb-3 text-xs text-muted">
+          Es el aviso que ve el cliente la primera vez que entra a la plataforma. Para cambiar los videos, edita una capacitación (lápiz)
+          y marca o desmarca <strong>Mostrar en la ventana de bienvenida</strong>. Máximo 3.
+        </p>
+        {enBienvenida.length === 0 ? (
+          <p className="text-sm text-muted">No hay capacitaciones activas: la ventana no se muestra.</p>
+        ) : (
+          <ol className="flex flex-col gap-1.5">
+            {enBienvenida.map((t, i) => (
+              <li key={t.id} className="flex items-center gap-2 text-sm text-foreground">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
+                  {i + 1}
+                </span>
+                {t.titulo}
+              </li>
+            ))}
+          </ol>
+        )}
+        {elegidos.length === 0 && enBienvenida.length > 0 && (
+          <p className="mt-3 text-[11px] text-muted">
+            Aún no has elegido ninguno: se muestran los 3 primeros incluidos según el número de Orden.
+          </p>
+        )}
+      </div>
+
       <div className="rounded-xl border border-border bg-surface p-6">
         <h2 className="mb-1 text-lg font-semibold text-foreground">Nuevo curso de pago</h2>
         <p className="mb-4 text-xs text-muted">
