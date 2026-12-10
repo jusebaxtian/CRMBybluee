@@ -184,7 +184,7 @@ export function MessagesScrollArea({
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <FechaFija suscribir={suscribir} />
-    {/* pl-16 reserves a gutter for the floating attach/quick-reply/mic cluster
+    {/* pl-16 reserves a gutter for the floating attach/quick-reply options cluster
         pinned to the left edge (see MessageComposer), so message bubbles never
         render underneath it. */}
     <PullToRefresh onScroll={alMover} className="flex-1 space-y-3 py-3 pl-16 pr-3 sm:py-5 sm:pl-16 sm:pr-5">

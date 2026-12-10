@@ -593,15 +593,6 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
         <ResetAutomationsButton contactId={contactId} />
         <CitaPicker contactId={contactId} contactName={contactName} />
         <RecordatorioPicker conversationId={conversationId} contactName={contactName} plantillas={plantillas} lastInboundAt={lastInboundAt} />
-        <button
-          type="button"
-          onClick={startRecording}
-          disabled={recStatus !== "idle"}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-40"
-          title="Grabar nota de voz"
-        >
-          <Mic size={18} />
-        </button>
         </div>
       </div>
 
@@ -644,6 +635,18 @@ export const MessageComposer = forwardRef<MessageComposerHandle, {
           }`}
         >
           <Smile size={20} />
+        </button>
+        {/* La nota de voz va junto a los emojis para encontrarla rapido (9 dic 2026);
+            antes estaba al final de la columna de opciones de la izquierda. */}
+        <button
+          type="button"
+          onClick={startRecording}
+          disabled={recStatus !== "idle"}
+          aria-label="Grabar nota de voz"
+          title="Grabar nota de voz"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-40 sm:h-10 sm:w-10"
+        >
+          <Mic size={20} />
         </button>
         <textarea
           ref={bodyRef}
