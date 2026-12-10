@@ -122,6 +122,35 @@ function FechaFija({ suscribir }: { suscribir: (alMover: (contenedor: HTMLDivEle
   );
 }
 
+/** Un cambio de asesor del chat (migracion 0203), como aviso centrado entre los mensajes. */
+export type CambioDeAsesor = {
+  id: string;
+  de_nombre: string | null;
+  a_nombre: string | null;
+  a_agente: string | null;
+  por_nombre: string | null;
+  por_usuario: string | null;
+  created_at: string;
+};
+
+export function textoDelCambioDeAsesor(c: CambioDeAsesor): string {
+  const de = c.de_nombre ?? "un asesor que ya no existe";
+  const a = c.a_agente ? (c.a_nombre ?? "un asesor que ya no existe") : "sin asesor";
+  const por = c.por_usuario ? `Acción realizada por ${c.por_nombre ?? "un usuario"}` : "Acción automática del sistema";
+  return `Estaba asignado a ${de} y pasó a ${a}. ${por}.`;
+}
+
+function AvisoDeCambioDeAsesor({ c }: { c: CambioDeAsesor }) {
+  const hora = new Date(c.created_at).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return (
+    <div className="flex justify-center px-2">
+      <span className="max-w-[90%] rounded-lg border border-border bg-surface px-3 py-1.5 text-center text-[11.5px] leading-snug text-muted shadow-sm">
+        🔁 {textoDelCambioDeAsesor(c)} <span className="whitespace-nowrap opacity-70">· {hora}</span>
+      </span>
+    </div>
+  );
+}
+
 function SeparadorDeFecha({ iso }: { iso: string }) {
   return (
     <div className="flex items-center justify-center py-1">
@@ -132,14 +161,31 @@ function SeparadorDeFecha({ iso }: { iso: string }) {
   );
 }
 
+/**
+ * Los cambios de asesor que van justo antes de un mensaje: los posteriores al
+ * mensaje anterior y hasta este. Antes del primer mensaje en pantalla van todos
+ * los anteriores a el.
+ */
+export function cambiosAntesDe(cambios: CambioDeAsesor[], desde: string | null, hasta: string): CambioDeAsesor[] {
+  const t = Date.parse(hasta);
+  const d = desde === null ? null : Date.parse(desde);
+  return cambios.filter((c) => {
+    const x = Date.parse(c.created_at);
+    return x <= t && (d === null || x > d);
+  });
+}
+
 export function MessagesScrollArea({
   messages,
+  cambiosDeAsesor = [],
   hayMasAntiguos,
   onReply,
   onForward,
   onRegistrarPago,
 }: {
   messages: Message[];
+  /** Cambios de asesor de este chat, de mas viejo a mas nuevo. */
+  cambiosDeAsesor?: CambioDeAsesor[];
   hayMasAntiguos?: boolean;
   onReply?: (target: { waMessageId: string; preview: string }) => void;
   onForward?: (target: { messageId: string; preview: string }) => void;
@@ -206,10 +252,13 @@ export function MessagesScrollArea({
         const reaccionYaPintada =
           m.message_type === "reaction" && !!m.context_wa_message_id && byWaMessageId.has(m.context_wa_message_id);
         // Sin fila ni separador que mostrar: no se deja un hueco vacio entre mensajes.
-        if (reaccionYaPintada && !cambiaDeDia) return null;
+        if (reaccionYaPintada && !cambiaDeDia && cambiosAntesDe(cambiosDeAsesor, anterior?.created_at ?? null, m.created_at).length === 0) return null;
         return (
           <div key={m.id} data-dia={m.created_at} className="space-y-3">
             {cambiaDeDia && <SeparadorDeFecha iso={m.created_at} />}
+            {cambiosAntesDe(cambiosDeAsesor, anterior?.created_at ?? null, m.created_at).map((c) => (
+              <AvisoDeCambioDeAsesor key={c.id} c={c} />
+            ))}
             {/* Una reaccion cuyo mensaje esta en pantalla ya se ve como emoji sobre el; si el
                 mensaje es mas antiguo que lo cargado, se deja la fila de texto como respaldo. */}
             {!reaccionYaPintada && (
@@ -226,6 +275,12 @@ export function MessagesScrollArea({
           </div>
         );
       })}
+      {/* Los cambios posteriores al ultimo mensaje van al final. */}
+      {cambiosDeAsesor
+        .filter((c) => !messages.length || Date.parse(c.created_at) > Date.parse(messages[messages.length - 1].created_at))
+        .map((c) => (
+          <AvisoDeCambioDeAsesor key={c.id} c={c} />
+        ))}
       <div ref={bottomRef} />
     </PullToRefresh>
     </div>

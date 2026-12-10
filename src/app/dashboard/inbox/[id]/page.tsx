@@ -64,6 +64,7 @@ export default async function ConversationPage({
     { data: allAutomations },
     { data: quickReplies },
     { data: approvedTemplates },
+    { data: cambiosDeAsesor },
   ] = await Promise.all([
     supabase
       .from("conversations")
@@ -128,6 +129,13 @@ export default async function ConversationPage({
       .eq("status", "APPROVED")
       .eq("created_via", "crm")
       .order("meta_template_name"),
+    // Cambios de asesor del chat (migracion 0203): se pintan entre los mensajes.
+    supabase
+      .from("conversacion_asignaciones")
+      .select("id, de_nombre, a_nombre, a_agente, por_nombre, por_usuario, created_at")
+      .eq("conversation_id", id)
+      .order("created_at")
+      .limit(100),
   ]);
 
   if (!conversation) notFound();
@@ -394,6 +402,7 @@ export default async function ConversationPage({
           contactId={conversation.contact_id}
           contactName={contact.name?.trim() || contact.wa_id}
           messages={mensajesEnOrden}
+          cambiosDeAsesor={cambiosDeAsesor ?? []}
           hayMasAntiguos={hayMasAntiguos}
           quickReplies={quickReplies ?? []}
           automations={allAutomations ?? []}

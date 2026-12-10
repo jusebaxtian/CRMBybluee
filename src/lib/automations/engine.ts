@@ -173,6 +173,11 @@ export async function executeAction(
         .from("conversations")
         .update({ assigned_agent_id: action.target_agent_id })
         .eq("id", conversationId)
+        // El chat que ya tiene asesor se queda con el para siempre (10 dic 2026):
+        // si el cliente vuelve a escribir "hola" o el flujo se activa otra vez, no
+        // se pasa a otro. Solo una persona lo cambia a mano, y queda en el
+        // historial del chat (migracion 0203).
+        .is("assigned_agent_id", null)
         // Chat de un cliente vendido: queda con su vendedor (migracion 0158).
         .is("vendedor_id", null);
     }
@@ -189,6 +194,8 @@ export async function executeAction(
         .from("conversations")
         .update({ assigned_agent_id: chosenAgentId })
         .eq("id", conversationId)
+        // Mismo criterio: el reparto solo toca chats sin asesor.
+        .is("assigned_agent_id", null)
         .is("vendedor_id", null);
     }
     return;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
-import { MessagesScrollArea } from "@/components/inbox/messages-scroll-area";
+import { MessagesScrollArea, type CambioDeAsesor } from "@/components/inbox/messages-scroll-area";
 import { MessageComposer, type MessageComposerHandle } from "@/components/inbox/message-composer";
 import { TemplateGatePicker } from "@/components/templates/template-gate-picker";
 import { ForwardDialog } from "@/components/inbox/forward-dialog";
@@ -55,6 +55,7 @@ export function ChatPane({
   contactId,
   contactName = "",
   messages,
+  cambiosDeAsesor = [],
   hayMasAntiguos,
   quickReplies = [],
   automations = [],
@@ -68,6 +69,8 @@ export function ChatPane({
   contactId: string;
   contactName?: string;
   messages: OptimisticMessage[];
+  /** Historial de cambios de asesor (migracion 0203). */
+  cambiosDeAsesor?: CambioDeAsesor[];
   /** La conversacion es mas larga de lo que cabe en pantalla. */
   hayMasAntiguos?: boolean;
   quickReplies?: { id: string; name: string }[];
@@ -171,6 +174,7 @@ export function ChatPane({
       )}
       <MessagesScrollArea
         messages={combined}
+        cambiosDeAsesor={cambiosDeAsesor}
         hayMasAntiguos={hayMasAntiguos}
         onReply={setReplyingTo}
         onForward={setReenviando}
