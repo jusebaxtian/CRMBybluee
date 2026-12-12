@@ -26,11 +26,12 @@ const POR_CODIGO: Record<number, string> = {
   // --- Ventana de 24 horas -------------------------------------------------
   131047:
     "Pasaron más de 24 horas desde el último mensaje del cliente. Para reabrir la conversación tienes que enviarle una plantilla aprobada.",
-  131051: "Ese tipo de mensaje no se puede enviar por la API de WhatsApp.",
+  131051:
+    "Ese tipo de mensaje no se puede enviar por la API de WhatsApp. Envíalo como texto, imagen, video, audio o documento.",
 
   // --- Destinatario --------------------------------------------------------
   131026:
-    "el número no tiene WhatsApp, está mal escrito o no puede recibir mensajes. Revisa que sea un celular con código de país (ej: 573001234567).",
+    "WhatsApp no pudo entregar el mensaje a este número. Puede que no tenga WhatsApp, esté mal escrito, use una versión muy vieja de la app o no haya aceptado los términos nuevos de WhatsApp. Revisa que sea un celular con código de país (ej: 573001234567); si el número está bien, el problema es del lado de esa persona.",
   131050:
     "Esta persona pidió no recibir más mensajes de marketing de tu negocio. Solo podrás escribirle si ella te escribe primero.",
   130472:
@@ -38,19 +39,34 @@ const POR_CODIGO: Record<number, string> = {
 
   // --- Límites y calidad ---------------------------------------------------
   131048:
-    "Meta frenó el envío por límite de mensajes: tu número está enviando más de lo que permite su nivel actual, o ha recibido reportes. Baja el volumen, divide los envíos en varios días y responde los chats que llegan.",
+    "Meta frenó los envíos de este número: muchas personas bloquearon o reportaron tus mensajes, o estás enviando más de lo que permite el límite diario de tu línea. Baja el volumen, divide los envíos en varios días, envía solo a quien te conoce y responde los chats que llegan.",
+  131056:
+    "Le enviaste demasiados mensajes seguidos a esta misma persona. Espera unos minutos antes de volver a escribirle.",
+  130429:
+    "Estás enviando más rápido de lo que Meta permite para tu línea. Los envíos se reintentan solos; si se repite, divide la campaña en tandas más pequeñas.",
   131049:
     "Meta bloqueó este mensaje de marketing para cuidar la experiencia del usuario (recibe demasiada publicidad). No es un problema de tu cuenta ni del CRM: espacia los envíos y varía el contenido.",
   130497:
-    "Tu cuenta tiene restringido enviar mensajes a ese país. Revisa con Meta la configuración de tu cuenta de WhatsApp Business.",
+    "Tu cuenta no puede enviar mensajes a números de ese país. Revisa que el número tenga el código de país correcto; si está bien, pide a Meta en business.facebook.com/direct-support que habilite ese país.",
 
   // --- Cuenta y facturación ------------------------------------------------
+  // 131031 NO es de pago (ese es 131042). Visto en ~25 espacios: Meta bloquea
+  // la cuenta para revisarla, la API no lo muestra en ningún lado y se levanta
+  // sola entre 15 minutos y unos 2 días (más en cuentas recién conectadas).
   131031:
-    "Tu cuenta de WhatsApp Business está bloqueada por Meta. Casi siempre es un problema con el método de pago: entra a business.facebook.com → Facturación y pagos → Cuentas de pago y agrega una tarjeta nueva.",
+    "Meta bloqueó temporalmente tu cuenta de WhatsApp Business mientras la revisa. No es un problema de pago ni del CRM. Normalmente se levanta solo entre unas horas y 2 días (las líneas recién conectadas tardan más): no sigas enviando mientras tanto y contesta desde el celular si lo necesitas. Si pasan más de 48 horas, abre un caso con Meta en business.facebook.com/direct-support.",
+  131037:
+    "Meta todavía no aprueba el nombre visible de tu línea. Mientras tanto puede limitar o rechazar envíos: revisa el estado del nombre en WhatsApp Manager → Números de teléfono.",
+  131045:
+    "El registro de tu número en la API de WhatsApp quedó dañado. Desconecta la línea y vuelve a conectarla desde Configuración.",
+  131057:
+    "Tu cuenta de WhatsApp Business está en mantenimiento por parte de Meta. Espera un rato y vuelve a intentar.",
   131042:
     "Falta configurar el pago en Meta: tu cuenta de WhatsApp Business no tiene moneda o método de pago, o quedó un cobro sin pagar. Entra a business.facebook.com → Facturación y pagos → Cuentas de pago, elige país y moneda (se elige una sola vez) y agrega una tarjeta de crédito habilitada para compras internacionales.",
-  133000: "El número aún no está registrado en la API de WhatsApp. Vuelve a conectarlo desde Configuración.",
-  133005: "El código de verificación (PIN) de dos pasos no es correcto.",
+  133000:
+    "Quedó a medias una desconexión anterior del número en Meta. Desconecta la línea y vuelve a conectarla desde Configuración.",
+  133005:
+    "El PIN de verificación en dos pasos del número no coincide. Si no lo recuerdas, cámbialo en WhatsApp Manager → Números de teléfono → Configuración y vuelve a conectar la línea.",
   133010: "El número no está registrado en la API de WhatsApp. Conéctalo de nuevo desde Configuración.",
   133016:
     "Meta está reintentando registrar tu número; espera unos minutos y vuelve a intentar. Si sigue, desconecta y conecta la línea otra vez.",
@@ -66,27 +82,33 @@ const POR_CODIGO: Record<number, string> = {
     "Falta el archivo del encabezado de la plantilla (imagen, video o documento). Abre la plantilla en el CRM y súbele el archivo del encabezado antes de enviarla.",
   132015: "La plantilla está pausada por Meta por baja calidad (mucha gente la reportó o la ignoró). Usa otra o mejora el mensaje.",
   132016: "La plantilla fue deshabilitada por Meta por baja calidad. Crea una nueva con otro mensaje.",
-  132068: "El flujo asociado a la plantilla está bloqueado.",
-  132069: "El flujo asociado a la plantilla ya no está disponible.",
+  132068: "El formulario de WhatsApp (Flow) que usa esta plantilla está bloqueado en Meta. Revísalo en WhatsApp Manager o usa otra plantilla.",
+  132069: "El formulario de WhatsApp (Flow) que usa esta plantilla ya no existe o fue despublicado. Usa otra plantilla.",
 
   // --- Contenido y archivos ------------------------------------------------
   131053:
-    "Formato de archivo no compatible, muy pesado, o Meta no logró descargarlo. Intenta con otro archivo (imágenes JPG/PNG, videos MP4).",
-  131008: "Falta un dato obligatorio en el mensaje.",
-  131009: "Un dato del mensaje no es válido. Revisa el número de teléfono y el contenido.",
-  131052: "No se pudo descargar el archivo para enviarlo.",
+    "Meta no aceptó el archivo: el formato no es compatible, pesa demasiado o no se pudo descargar. Envíalo en un formato admitido (imagen JPG/PNG hasta 5 MB, video MP4 hasta 16 MB, documento PDF hasta 100 MB).",
+  131008:
+    "Al mensaje le falta un dato obligatorio. Si es una plantilla, revisa que todas sus variables y el encabezado tengan con qué rellenarse; si sigue, escríbenos a soporte.",
+  131009:
+    "Un dato del mensaje no es válido. Revisa que el número tenga código de país y que el texto, los botones y las variables no estén vacíos.",
+  131052:
+    "WhatsApp no pudo descargar el archivo que te enviaron o que intentas enviar. Pide que lo reenvíen, o vuelve a subir el archivo e inténtalo de nuevo.",
 
   // --- Permisos y sesión ---------------------------------------------------
   190: "La conexión con Meta expiró. Vuelve a conectar tu WhatsApp desde Configuración.",
-  200: "Tu cuenta de Meta no tiene permisos suficientes para esta acción. Revisa los permisos del negocio en Meta Business.",
-  10: "Meta no permite esta acción con los permisos actuales de la app.",
+  200:
+    "Tu usuario de Meta no tiene permisos suficientes sobre esta cuenta de WhatsApp. Pide al administrador del portafolio que te dé control total en business.facebook.com → Configuración → Cuentas de WhatsApp, y vuelve a conectar la línea.",
+  10:
+    "Meta rechazó la acción por permisos: la conexión de esta línea no tiene acceso suficiente. Desconecta la línea y vuelve a conectarla desde Configuración, aceptando todos los permisos que pide Meta. Si sigue, escríbenos a soporte.",
   368: "Meta bloqueó temporalmente esta acción por actividad inusual. Espera un rato y vuelve a intentar.",
 
   // --- Genéricos -----------------------------------------------------------
-  131000: "Meta tuvo un error interno al procesar el mensaje. Vuelve a intentar en unos minutos.",
-  131016: "El servicio de WhatsApp de Meta no está disponible en este momento. Intenta de nuevo más tarde.",
-  131021: "No puedes enviarte un mensaje a ti mismo: el número de destino es el mismo de la línea.",
-  133: "Meta rechazó la solicitud. Vuelve a intentar en unos minutos.",
+  131000: "Meta tuvo un error interno al procesar el mensaje. No es un problema de tu cuenta: vuelve a intentar en unos minutos.",
+  131016:
+    "El servicio de WhatsApp de Meta está caído en este momento. No es un problema de tu cuenta: vuelve a intentar más tarde.",
+  131021: "El número de destino es el mismo de tu línea y no puedes escribirte a ti mismo. Prueba enviando a otro número.",
+  133: "Meta no pudo procesar la solicitud en este momento. Vuelve a intentar en unos minutos.",
   135000:
     "Meta rechazó el mensaje sin dar un motivo específico. Suele pasar con plantillas mal formadas o datos que no coinciden: revisa la plantilla y sus variables.",
   80007: "Alcanzaste el límite de solicitudes a Meta por ahora. Espera unos minutos y vuelve a intentar.",
@@ -101,7 +123,7 @@ const POR_SUBCODIGO: Record<number, string> = {
     "Esa cuenta de WhatsApp no acepta plantillas: el número fue movido a otra cuenta en Meta. Escríbenos a soporte para reasignar la línea.",
   2388042: "La plantilla ya existe con ese nombre e idioma. Usa otro nombre o edita la existente.",
   3441034:
-    "Ese número no se puede conectar: ya está usado en la app de WhatsApp o en otra cuenta de WhatsApp Business. Debes borrarlo de la app (o liberarlo de la otra cuenta) antes de conectarlo.",
+    "Ese número no se puede conectar: ya está usado en la app de WhatsApp o en otra cuenta de WhatsApp Business. Bórralo de la app (Ajustes → Cuenta → Eliminar cuenta) o libéralo de la otra cuenta, espera unos minutos y vuelve a conectarlo. Si quieres seguir usando la app en el celular, conéctalo en modo coexistencia.",
   3441038:
     "Ese número pertenece a otro portafolio de negocios en Meta. Pídele al dueño de esa cuenta que lo libere, o conéctalo desde ese mismo portafolio.",
 };
@@ -126,6 +148,19 @@ const POR_TEXTO: { busca: RegExp; texto: string }[] = [
     busca: /errors? related to your payment method/i,
     texto:
       "Meta no pudo cobrar con tu método de pago (tarjeta vencida, sin cupo o rechazada). Agrega una tarjeta nueva en business.facebook.com → Facturación y pagos.",
+  },
+  {
+    busca: /account (has been|is) locked|business account is locked/i,
+    texto: POR_CODIGO[131031],
+  },
+  {
+    busca: /business has blocked the end user|end user is blocked by the business/i,
+    texto:
+      "Tú bloqueaste a esta persona en WhatsApp, así que no se le pueden enviar mensajes. Desbloquéala desde la app de WhatsApp Business o desde WhatsApp Manager si quieres volver a escribirle.",
+  },
+  {
+    busca: /incorrect certificate|re-register on Cloud API/i,
+    texto: POR_CODIGO[131045],
   },
   {
     busca: /restrictions on how many messages can be sent from this phone number/i,
@@ -170,7 +205,7 @@ const POR_TEXTO: { busca: RegExp; texto: string }[] = [
  * de Meta (sin el enlace gigante) para no perder información.
  */
 export function traducirErrorMeta(error: ErrorMeta | null | undefined): string {
-  if (!error) return "No se pudo completar la acción en WhatsApp.";
+  if (!error) return "No se pudo completar la acción en WhatsApp. Vuelve a intentar en unos minutos.";
 
   if (error.error_subcode && POR_SUBCODIGO[error.error_subcode]) return POR_SUBCODIGO[error.error_subcode];
   if (error.code && POR_CODIGO[error.code]) return POR_CODIGO[error.code];
