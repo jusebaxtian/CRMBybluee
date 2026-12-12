@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BellOff, BellRing, Download, Share, Smartphone } from "lucide-react";
 import { etiquetaDelBoton } from "@/lib/push/estado";
 import { useNotificaciones, type ResultadoPrueba } from "@/components/notifications/usar-notificaciones";
+import { cambiarAvisarTodosLosChats, leerAvisarTodosLosChats } from "@/app/actions/avisos-todos";
 
 /**
  * Boton visible en la barra superior (lo ven todos los roles) para activar, probar
@@ -14,6 +15,21 @@ export function CentroDeNotificaciones() {
   const { estado, puedeInstalar, trabajando, activar, probar, instalar, reevaluar } = useNotificaciones();
   const [abierto, setAbierto] = useState(false);
   const [prueba, setPrueba] = useState<ResultadoPrueba | null>(null);
+  // null = no es dueno ni administrador: no se muestra la casilla.
+  const [todos, setTodos] = useState<boolean | null>(null);
+  const [guardandoTodos, setGuardandoTodos] = useState(false);
+  const [errorTodos, setErrorTodos] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!abierto) return;
+    let vivo = true;
+    leerAvisarTodosLosChats()
+      .then((v) => vivo && setTodos(v))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [abierto]);
 
   if (estado === "cargando") return null;
 
@@ -85,6 +101,34 @@ export function CentroDeNotificaciones() {
                 >
                   {trabajando ? "Enviando…" : "Enviarme una notificación de prueba"}
                 </button>
+                {todos !== null && (
+                  <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-border p-2.5">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 accent-[var(--color-primary)]"
+                      checked={todos}
+                      disabled={guardandoTodos}
+                      onChange={async (e) => {
+                        const nuevo = e.target.checked;
+                        setTodos(nuevo);
+                        setGuardandoTodos(true);
+                        setErrorTodos(null);
+                        const r = await cambiarAvisarTodosLosChats(nuevo);
+                        setGuardandoTodos(false);
+                        if (r.error) {
+                          setTodos(!nuevo);
+                          setErrorTodos(r.error);
+                        }
+                      }}
+                    />
+                    <span className="text-xs leading-relaxed text-muted">
+                      <b className="text-foreground">Avisarme de todos los chats</b>
+                      <br />
+                      Te llega cada mensaje nuevo, también los de chats asignados a tus asesores, para que controles que les estén respondiendo.
+                    </span>
+                  </label>
+                )}
+                {errorTodos && <p className="mt-2 text-xs text-error">{errorTodos}</p>}
               </>
             )}
 

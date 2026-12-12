@@ -60,8 +60,9 @@ export async function sendPushToUsers(
   return entregados;
 }
 
-// Notifies the assigned agent if the conversation has one, otherwise every
-// owner/admin of the workspace — mirrors who can currently see the chat.
+// Avisa al asesor del chat o, si no tiene, a los duenos/administradores (los
+// que hoy pueden ver el chat). Ademas, a los duenos/administradores que
+// encendieron "Avisarme de todos los chats" (0204), sea de quien sea el chat.
 export async function notifyNewMessage(
   supabase: ReturnType<typeof createAdminClient>,
   workspaceId: string,
@@ -71,47 +72,52 @@ export async function notifyNewMessage(
   contactPhone: string,
   messagePreview: string
 ) {
-  let recipientIds: string[] = [];
+  const { data: jefes } = await supabase
+    .from("workspace_members")
+    .select("user_id, avisar_todos_los_chats")
+    .eq("workspace_id", workspaceId)
+    .in("role", ["owner", "admin"]);
 
-  if (assignedAgentId) {
-    recipientIds = [assignedAgentId];
-  } else {
-    const { data: members } = await supabase
-      .from("workspace_members")
-      .select("user_id")
-      .eq("workspace_id", workspaceId)
-      .in("role", ["owner", "admin"]);
-    recipientIds = (members ?? []).map((m) => m.user_id as string);
+  const destinatarios = new Set<string>();
+  if (assignedAgentId) destinatarios.add(assignedAgentId);
+  for (const j of jefes ?? []) {
+    if (!assignedAgentId || j.avisar_todos_los_chats) destinatarios.add(j.user_id as string);
   }
+  if (!destinatarios.size) return;
 
   // Las cuentas reales, calculadas con la misma regla que la bandeja: asi el
   // icono y el "(N)" no dependen de cuantos avisos viejos queden en el celular.
-  // Los duenos y administradores ven lo mismo; un agente, solo lo suyo.
-  let unreadTotal: number | undefined;
+  // El total depende de quien lo recibe (un asesor ve solo lo suyo), por eso
+  // se calcula por persona; lo del chat es igual para todos.
   let unreadChat: number | undefined;
   try {
-    if (recipientIds[0]) {
-      const [{ data: total }, { data: conv }] = await Promise.all([
-        supabase.rpc("chats_sin_leer_total", { p_workspace: workspaceId, p_user: recipientIds[0] }),
-        supabase.from("conversations").select("last_read_at").eq("id", conversationId).maybeSingle(),
-      ]);
-      if (total !== null && total !== undefined) unreadTotal = Number(total);
-      let consulta = supabase
-        .from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("conversation_id", conversationId)
-        .eq("direction", "in");
-      if (conv?.last_read_at) consulta = consulta.gt("created_at", conv.last_read_at);
-      const { count } = await consulta;
-      if (count !== null) unreadChat = Math.max(1, count);
-    }
+    const { data: conv } = await supabase.from("conversations").select("last_read_at").eq("id", conversationId).maybeSingle();
+    let consulta = supabase
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("conversation_id", conversationId)
+      .eq("direction", "in");
+    if (conv?.last_read_at) consulta = consulta.gt("created_at", conv.last_read_at);
+    const { count } = await consulta;
+    if (count !== null) unreadChat = Math.max(1, count);
   } catch {
-    // Si no se pueden calcular, el aviso sale igual y el celular usa su cuenta de respaldo.
+    // Si no se puede calcular, el aviso sale igual y el celular usa su cuenta de respaldo.
   }
 
-  await sendPushToUsers(
-    supabase,
-    recipientIds,
-    armarAvisoDeMensaje({ contactName, contactPhone, messagePreview, conversationId, unreadTotal, unreadChat })
+  await Promise.all(
+    [...destinatarios].map(async (userId) => {
+      let unreadTotal: number | undefined;
+      try {
+        const { data: total } = await supabase.rpc("chats_sin_leer_total", { p_workspace: workspaceId, p_user: userId });
+        if (total !== null && total !== undefined) unreadTotal = Number(total);
+      } catch {
+        // Igual que arriba: sin cuenta, el aviso sale igual.
+      }
+      await sendPushToUsers(
+        supabase,
+        [userId],
+        armarAvisoDeMensaje({ contactName, contactPhone, messagePreview, conversationId, unreadTotal, unreadChat })
+      );
+    })
   );
 }
