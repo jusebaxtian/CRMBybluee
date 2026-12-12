@@ -10,6 +10,7 @@ import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { esSoporteDelEquipo } from "@/lib/workspace";
 import { activarPorPago } from "@/lib/billing/activar";
 import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
+import { avisarComprobanteSubido } from "@/lib/billing/aviso-comprobante";
 
 /**
  * El plan que se va a cobrar, con su precio SACADO DE LA BASE.
@@ -219,6 +220,12 @@ export async function uploadPaymentProof(formData: FormData) {
   });
 
   if (error) return { error: error.message };
+
+  await avisarComprobanteSubido(admin, {
+    workspaceId,
+    amountCents,
+    planNombre: "error" in plan ? null : plan.name,
+  });
 
   revalidatePath("/dashboard/billing");
   return { success: true };
