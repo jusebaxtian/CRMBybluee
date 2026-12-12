@@ -19,7 +19,7 @@ import { transcribeAudio } from "@/lib/ai/providers";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { recordInboundMessage } from "@/lib/messaging/record";
 import { contactoEnBloqueDeIa, iniciarPorBoton, iniciarPorMensaje, procesarEntrada } from "@/lib/flujos/motor";
-import { traducirErrorEnvio } from "@/lib/whatsapp/errores";
+import { AVISO_PENDIENTE, traducirErrorEntrante, traducirErrorEnvio } from "@/lib/whatsapp/errores";
 import { ingestarCuentaActualizada, ingestarEcos, ingestarHistorial, ingestarSyncDeContactos } from "@/lib/whatsapp/coexistencia-ingest";
 
 // WhatsApp never tells a business when a customer has blocked them (privacy
@@ -366,10 +366,22 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
         // Chrome?" (saved 4x with the identical wa_message_id and second).
         const { data: existing } = await supabase
           .from("messages")
-          .select("id")
+          .select("id, message_type, error_detail")
           .eq("wa_message_id", message.id)
           .maybeSingle();
-        if (existing) continue;
+        if (existing) {
+          // Coexistencia (131060): el primer mensaje puede llegar vacio y, si
+          // Meta lo vuelve a mandar con contenido, antes se descartaba por
+          // repetido. Ahora se borra el aviso vacio y se procesa el real.
+          const eraPendiente =
+            existing.message_type === "unsupported" && (existing.error_detail as string | null)?.startsWith(AVISO_PENDIENTE);
+          if (!eraPendiente || message.type === "unsupported") continue;
+          console.info("whatsapp webhook: llego el contenido de un mensaje pendiente (131060)", {
+            waMessageId: message.id,
+            type: message.type,
+          });
+          await supabase.from("messages").delete().eq("id", existing.id);
+        }
 
         // Usuarios de WhatsApp con nombre de usuario y numero oculto: Meta
         // puede mandar "from"/"wa_id" con el BSUID (CO.xxxx) u omitirlos y
@@ -555,7 +567,7 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
           mediaMimeType,
           waMessageId: message.id,
           contextWaMessageId,
-          errorDetail: errorEntrante ? traducirErrorEnvio(errorEntrante) : null,
+          errorDetail: errorEntrante ? traducirErrorEntrante(errorEntrante, message.unsupported?.type ?? null) : null,
           createdAt: new Date(Number(message.timestamp) * 1000).toISOString(),
         });
         // This insert's error used to go unchecked — a failure here looked

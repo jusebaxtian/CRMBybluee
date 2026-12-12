@@ -63,6 +63,8 @@ export type WhatsAppWebhookPayload = {
           // "unsupported", o media que no logro descargar). Sin guardarlo, en
           // el chat solo quedaba "contenido no compatible" sin el motivo.
           errors?: { code: number; title?: string; message?: string; error_data?: { details?: string } }[];
+          // Tipo real de un mensaje "unsupported" (edit, poll, view_once...).
+          unsupported?: { type?: string };
           referral?: {
             source_type?: string;
             source_id?: string;

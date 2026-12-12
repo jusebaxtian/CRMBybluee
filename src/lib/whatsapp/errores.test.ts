@@ -35,3 +35,17 @@ describe("traducirErrorMeta", () => {
     expect(traducirErrorMeta({ message: "Algo raro https://business.facebook.com/x?y=1 pasó" })).toBe("Algo raro pasó");
   });
 });
+
+describe("errores de mensajes entrantes", () => {
+  it("131060 se muestra como pendiente y no como envio fallido", async () => {
+    const { traducirErrorEntrante, AVISO_PENDIENTE } = await import("./errores");
+    const t = traducirErrorEntrante({ code: 131060, title: "This message is unavailable." });
+    expect(t.startsWith(AVISO_PENDIENTE)).toBe(true);
+    expect(t).not.toMatch(/No se pudo enviar/);
+  });
+  it("131051 explica el tipo cuando Meta lo dice", async () => {
+    const { traducirErrorEntrante } = await import("./errores");
+    expect(traducirErrorEntrante({ code: 131051 }, "edit")).toMatch(/editó/);
+    expect(traducirErrorEntrante({ code: 131051 })).not.toMatch(/No se pudo enviar/);
+  });
+});

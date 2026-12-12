@@ -226,3 +226,33 @@ export function traducirErrorMeta(error: ErrorMeta | null | undefined): string {
 export function traducirErrorEnvio(error: ErrorMeta): string {
   return `No se pudo enviar: ${traducirErrorMeta(error)}`;
 }
+
+/**
+ * Prefijo del aviso de 131060. El chat lo usa para mostrar "pendiente" en vez
+ * de "no compatible", y el webhook para reconocer el mensaje si llega despues.
+ */
+export const AVISO_PENDIENTE = "WhatsApp todavía no le entregó al CRM el contenido de este mensaje.";
+
+const TIPOS_SIN_SOPORTE: Record<string, string> = {
+  edit: "El cliente editó un mensaje. WhatsApp no le pasa las ediciones al CRM: mira el texto nuevo en el celular.",
+  poll: "El cliente envió una encuesta. WhatsApp no le pasa las encuestas al CRM: mírala en el celular.",
+  view_once: "El cliente envió una foto o video de «ver una vez». WhatsApp no se lo pasa al CRM: pídele que lo envíe como foto o video normal.",
+};
+
+/**
+ * Error de un mensaje ENTRANTE (lo escribio el cliente, nadie "envio" nada).
+ * Antes se usaba el texto de envios ("No se pudo enviar: ... no se puede
+ * enviar por la API"), que culpaba al negocio de algo que no hizo.
+ */
+export function traducirErrorEntrante(error: ErrorMeta, tipoSinSoporte?: string | null): string {
+  // 131060: pasa sobre todo con el primer mensaje de un cliente en lineas en
+  // coexistencia; en el celular se ve «Esperando el mensaje» hasta abrir la app.
+  if (error.code === 131060) {
+    return `${AVISO_PENDIENTE} Pasa a veces con el primer mensaje de un cliente cuando la línea está en coexistencia con la app de WhatsApp Business. Míralo en el celular (si dice «Esperando el mensaje», abre la app para que cargue) y respóndele desde aquí con normalidad.`;
+  }
+  if (error.code === 131051) {
+    if (tipoSinSoporte && TIPOS_SIN_SOPORTE[tipoSinSoporte]) return TIPOS_SIN_SOPORTE[tipoSinSoporte];
+    return "WhatsApp no le pasa este tipo de mensaje al CRM (encuestas, «ver una vez», ubicación en tiempo real, mensajes editados…). Míralo en el celular o pídele que lo envíe como texto, foto o documento.";
+  }
+  return traducirErrorMeta(error);
+}

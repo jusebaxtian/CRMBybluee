@@ -5,6 +5,7 @@ import { BarraDeReacciones } from "@/components/inbox/barra-de-reacciones";
 import type { ReaccionesDeUnMensaje } from "@/lib/inbox/reacciones";
 import { VoiceMessagePlayer } from "@/components/inbox/voice-message-player";
 import { MediaLightbox } from "@/components/inbox/media-lightbox";
+import { AVISO_PENDIENTE } from "@/lib/whatsapp/errores";
 
 type MessageButton =
   | { type: "QUICK_REPLY"; id: string; title: string }
@@ -249,7 +250,9 @@ export function MessageBubble({
     return (
       <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
         <div className="max-w-[85%] rounded-[12px] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground sm:max-w-[70%]">
-          <p className="font-semibold">⚠️ Contenido no compatible con la API de WhatsApp</p>
+          <p className="font-semibold">
+            {m.error_detail?.startsWith(AVISO_PENDIENTE) ? "⏳ Mensaje pendiente de WhatsApp" : "⚠️ Mensaje que WhatsApp no comparte con el CRM"}
+          </p>
           <p className="mt-0.5 text-muted">
             {m.error_detail ??
               'Suele ser una foto o video de "ver una vez", una encuesta, un evento o un estado reenviado. Pídele que lo envíe como mensaje normal.'}
