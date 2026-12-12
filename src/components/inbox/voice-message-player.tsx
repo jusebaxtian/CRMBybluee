@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Play, Pause } from "lucide-react";
+import { Play, Pause, Loader2 } from "lucide-react";
 import { avanceDeAudio, formatoDeTiempo, ondaDeAudio, razonDelPuntero } from "@/lib/inbox/audio-de-nota";
 
 const SPEEDS = [1, 1.5, 2] as const;
@@ -45,7 +45,20 @@ export function VoiceMessagePlayer({
   const [rate, setRate] = useState(1);
   const [textoVisible, setTextoVisible] = useState(true);
 
+  const [cargando, setCargando] = useState(false);
+  // Safari (iPhone) no reproduce bien las notas de voz OGG/Opus de WhatsApp:
+  // se le da una copia en M4A que arma el servidor (api/audio-compatible).
+  // Se decide despues de montar porque en el servidor no hay <audio>.
+  const [srcReal, setSrcReal] = useState(src);
+
   const barras = useMemo(() => ondaDeAudio(src, BARRAS), [src]);
+
+  useEffect(() => {
+    const esOgg = /\.(ogg|oga|opus)(\?|$)/i.test(src);
+    const prueba = document.createElement("audio");
+    const seguro = prueba.canPlayType('audio/ogg; codecs="opus"') === "probably";
+    setSrcReal(esOgg && !seguro ? `/api/audio-compatible?src=${encodeURIComponent(src)}` : src);
+  }, [src]);
 
   useEffect(() => {
     setRate(readStoredRate());
@@ -75,7 +88,8 @@ export function VoiceMessagePlayer({
     if (playing) {
       audio.pause();
     } else {
-      audio.play().catch(() => {});
+      setCargando(true);
+      audio.play().catch(() => setCargando(false));
     }
   }
 
@@ -133,10 +147,17 @@ export function VoiceMessagePlayer({
     <div className="mb-1 w-64 max-w-full">
       <audio
         ref={audioRef}
-        src={src}
+        src={srcReal}
         preload="metadata"
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        // "playing" es cuando de verdad empieza a sonar; entre el toque y eso se ve cargando.
+        onPlaying={() => setCargando(false)}
+        onWaiting={() => playing && setCargando(true)}
+        onError={() => setCargando(false)}
+        onPause={() => {
+          setPlaying(false);
+          setCargando(false);
+        }}
         onEnded={() => {
           setPlaying(false);
           // Al terminar vuelve al principio: se ve la duracion y se puede repetir.
@@ -158,9 +179,15 @@ export function VoiceMessagePlayer({
               ? "bg-white text-primary shadow-md"
               : "bg-gradient-to-br from-primary to-teal-500 text-white shadow-md shadow-primary/30"
           }`}
-          aria-label={playing ? "Pausar" : "Reproducir"}
+          aria-label={cargando ? "Cargando audio" : playing ? "Pausar" : "Reproducir"}
         >
-          {playing ? <Pause size={16} /> : <Play size={16} className="ml-0.5" />}
+          {cargando ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : playing ? (
+            <Pause size={16} />
+          ) : (
+            <Play size={16} className="ml-0.5" />
+          )}
         </button>
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
