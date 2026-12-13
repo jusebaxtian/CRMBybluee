@@ -42,6 +42,8 @@ export const metadata: Metadata = {
     ],
     apple: "/icon-192.png?v=2",
   },
+  // Que Google Chrome no ofrezca ni aplique la traduccion automatica (ver <html>).
+  other: { google: "notranslate" },
 };
 
 export const viewport: Viewport = {
@@ -54,8 +56,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+    // lang="es" y sin traductor (13 dic 2026): con lang="en" Chrome creia que
+    // la app estaba en ingles y la traducia sola al español. El traductor
+    // cambia el texto por debajo de React y, al actualizarse algo (el contador
+    // del formulario de plantillas, un mensaje de error), la pantalla se caia.
     <html
-      lang="en"
+      lang="es"
+      translate="no"
       className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} ${manrope.variable} h-full antialiased`}
     >
       <head>

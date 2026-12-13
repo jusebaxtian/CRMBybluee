@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { esErrorDeVersion, recargarPorVersion } from "@/lib/version/recarga";
+import { reportarErrorDelNavegador } from "@/lib/errores/reportar-error";
 
 /**
  * Error que tumba hasta el layout raiz (1 dic 2026). Si es por una version
@@ -11,6 +12,7 @@ import { esErrorDeVersion, recargarPorVersion } from "@/lib/version/recarga";
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
     console.error("error global:", error);
+    reportarErrorDelNavegador(error, "global");
     if (esErrorDeVersion(`${error?.name ?? ""} ${error?.message ?? ""}`)) recargarPorVersion();
   }, [error]);
 
