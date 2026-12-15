@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Pause, Loader2 } from "lucide-react";
+import { useCercaDePantalla } from "@/components/inbox/use-cerca-de-pantalla";
 import { avanceDeAudio, formatoDeTiempo, ondaDeAudio, razonDelPuntero } from "@/lib/inbox/audio-de-nota";
 
 const SPEEDS = [1, 1.5, 2] as const;
@@ -38,6 +39,7 @@ export function VoiceMessagePlayer({
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const ondaRef = useRef<HTMLDivElement>(null);
+  const cerca = useCercaDePantalla(ondaRef);
   const arrastrando = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -148,7 +150,7 @@ export function VoiceMessagePlayer({
       <audio
         ref={audioRef}
         src={srcReal}
-        preload="metadata"
+        preload={cerca ? "metadata" : "none"}
         onPlay={() => setPlaying(true)}
         // "playing" es cuando de verdad empieza a sonar; entre el toque y eso se ve cargando.
         onPlaying={() => setCargando(false)}

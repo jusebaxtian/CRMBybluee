@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X, Maximize2, ExternalLink } from "lucide-react";
+import { VideoDelChat } from "@/components/inbox/video-del-chat";
 
 /**
  * Muestra una imagen o un video del chat y permite abrirlo en grande.
@@ -51,7 +52,7 @@ export function MediaLightbox({
         />
       ) : (
         <div className="relative mb-1">
-          <video src={src} controls className="max-h-72 w-full rounded-md" />
+          <VideoDelChat src={src} controls className="max-h-72 w-full rounded-md" />
           <button
             type="button"
             onClick={() => setOpen(true)}

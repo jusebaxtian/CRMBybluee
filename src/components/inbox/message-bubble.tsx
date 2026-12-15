@@ -3,6 +3,7 @@ import { FileText, Download, Check, CheckCheck, AlertCircle, Clock, Reply, Exter
 import { reaccionarAMensaje } from "@/app/actions/whatsapp";
 import { BarraDeReacciones } from "@/components/inbox/barra-de-reacciones";
 import type { ReaccionesDeUnMensaje } from "@/lib/inbox/reacciones";
+import { VideoDelChat } from "@/components/inbox/video-del-chat";
 import { VoiceMessagePlayer } from "@/components/inbox/voice-message-player";
 import { MediaLightbox } from "@/components/inbox/media-lightbox";
 import { AVISO_PENDIENTE } from "@/lib/whatsapp/errores";
@@ -111,7 +112,7 @@ function CitaDelMensaje({ quoted, out }: { quoted: Message | null; out: boolean 
       // eslint-disable-next-line @next/next/no-img-element
       <img src={quoted.media_url} alt="Imagen citada" className="h-12 w-12 shrink-0 object-cover" />
     ) : quoted.media_url && quoted.message_type === "video" ? (
-      <video src={`${quoted.media_url}#t=0.1`} preload="metadata" muted playsInline className="h-12 w-12 shrink-0 object-cover" />
+      <VideoDelChat src={`${quoted.media_url}#t=0.1`} muted playsInline className="h-12 w-12 shrink-0 object-cover" />
     ) : null;
 
   return (

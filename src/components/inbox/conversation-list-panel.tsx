@@ -533,6 +533,9 @@ export function ConversationListPanel({
             <Link
               key={conv.id}
               href={`/dashboard/inbox/${conv.id}`}
+              // Sin precarga: cada refresco de la bandeja volvia a pedir al servidor
+              // todos los chats visibles, aunque nadie los abriera.
+              prefetch={false}
               className={`group flex items-center gap-3 border-b border-l-4 border-b-border py-3 pl-3 pr-4 ${
                 noLeido
                   ? "border-l-primary bg-primary/10 hover:bg-primary/15"

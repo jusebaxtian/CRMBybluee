@@ -12,6 +12,8 @@ import { SUPABASE_URL, SUPABASE_SERVER_URL, toPublicUrl } from "@/lib/supabase/c
 const execFileAsync = promisify(execFile);
 const PREFIJO_PUBLICO = `${SUPABASE_URL}/storage/v1/object/public/chat-media/`;
 const CARPETA = "audio-compatible";
+// La copia no cambia: el telefono recuerda donde esta y no vuelve a preguntar.
+const RECORDAR = { status: 302, headers: { "Cache-Control": "private, max-age=86400" } };
 
 // Si dos personas abren el mismo audio a la vez, se convierte una sola vez.
 const enCurso = new Map<string, Promise<string | null>>();
@@ -45,7 +47,7 @@ export async function GET(request: NextRequest) {
 
   // Ya convertido antes.
   const yaEsta = await fetch(publica.replace(SUPABASE_URL, SUPABASE_SERVER_URL), { method: "HEAD" }).catch(() => null);
-  if (yaEsta?.ok) return NextResponse.redirect(publica, 302);
+  if (yaEsta?.ok) return NextResponse.redirect(publica, RECORDAR);
 
   let trabajo = enCurso.get(clave);
   if (!trabajo) {
@@ -58,7 +60,7 @@ export async function GET(request: NextRequest) {
     console.error("audio compatible: no se pudo convertir", { url, error });
     return NextResponse.redirect(url, 302);
   }
-  return NextResponse.redirect(publica, 302);
+  return NextResponse.redirect(publica, RECORDAR);
 }
 
 async function convertir(admin: ReturnType<typeof createAdminClient>, url: string, ruta: string): Promise<string | null> {
