@@ -93,7 +93,7 @@ export function ProductPanel() {
             {/* Contenido */}
             <div className="flex-1 space-y-2.5 p-3">
               <div className="flex items-center justify-between">
-                <p className="text-[11px] font-semibold text-foreground">Buenos días, Sebastián</p>
+                <p className="text-[11px] font-semibold text-foreground">Buenos días, Juanes</p>
                 <span className="flex items-center gap-1 rounded-full bg-[#22C55E]/15 px-2 py-0.5 text-[9px] font-semibold text-[#4ADE80]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
                   API conectada

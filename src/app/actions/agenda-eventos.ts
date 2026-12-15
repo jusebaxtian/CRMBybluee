@@ -372,7 +372,7 @@ export async function listarEventosEntre(desdeIso: string, hastaIso: string): Pr
       contacto: c?.name?.trim() || c?.wa_id || (e.nombre_externo as string | null) || (e.invitado_email as string | null) || "Contacto",
       origen: e.origen === "google" ? ("google" as const) : ("crm" as const),
       // La de Google la agenda el cliente o la persona en Gmail: no "Agendado por" alguien del equipo.
-      agendado_por: e.origen === "google" ? null : e.created_by ? (nombres.get(e.created_by as string) ?? null) : null,
+      agendado_por: e.origen === "google" ? null : e.origen === "asesoria" ? "Página de asesorías" : e.created_by ? (nombres.get(e.created_by as string) ?? null) : null,
     };
   });
 
