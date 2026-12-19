@@ -775,6 +775,15 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
           .update({ status: status.status, error_message: errorDetail })
           .eq("wa_message_id", status.id);
 
+        // Sin mensaje guardado: puede ser una prueba de plantilla (0209), que no
+        // vive en ningun chat. "sent" ya es su estado inicial.
+        if (!updatedMessages?.length && status.status !== "sent") {
+          await supabase
+            .from("plantillas_pruebas")
+            .update({ status: status.status, error_detail: errorDetail })
+            .eq("wa_message_id", status.id);
+        }
+
         const conversationId = updatedMessages?.[0]?.conversation_id;
         if (!conversationId) continue;
 

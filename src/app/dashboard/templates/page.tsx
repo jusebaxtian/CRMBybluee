@@ -7,6 +7,7 @@ import { requireModule } from "@/lib/entitlements";
 import { DeleteTemplateButton } from "@/components/templates/delete-template-button";
 import { TemplatePreview } from "@/components/templates/template-preview";
 import { TemplateHeaderMediaUpload } from "@/components/templates/template-header-media-upload";
+import { ProbarPlantilla } from "@/components/templates/probar-plantilla";
 import { EmparejarExistente } from "@/components/templates/emparejar-existente";
 import { opcionesDeWaba, wabasDelEspacio } from "@/lib/whatsapp/wabas";
 import type { VariableDePlantilla, VariablePersonalizada } from "@/lib/contactos/variables";
@@ -67,6 +68,14 @@ export default async function TemplatesPage() {
   const lineasDeWaba = new Map(wabas.map((w) => [w.wabaId, w.lineas]));
   const variasWabas = wabas.length > 1;
 
+  // Una por linea, para elegir desde cual sale la prueba de cada plantilla.
+  const { data: lineas } = await supabase
+    .from("whatsapp_accounts")
+    .select("id, waba_id, label, display_phone_number")
+    .eq("workspace_id", workspaceId ?? "")
+    .neq("status", "frozen")
+    .order("connected_at");
+
   return (
     <div className="flex flex-col gap-6">
 
@@ -110,6 +119,11 @@ export default async function TemplatesPage() {
             // al reemplazar las variables, asi que el envio siempre falla.
             const pasadaDeLargo = noSePuedeUsar(t.body_text);
             const justa = quedaJusto(t.body_text);
+            const lineasDePrueba = (lineas ?? [])
+              .filter((l) => !t.waba_id || l.waba_id === t.waba_id)
+              .map((l) => ({ id: l.id as string, nombre: l.label ? `${l.label} · ${l.display_phone_number}` : l.display_phone_number }));
+            const faltaArchivo = !!headerFormat && headerFormat !== "TEXT" && !t.header_media_url;
+            const sePuedeProbar = t.status === "APPROVED" && !pasadaDeLargo && !faltaArchivo && lineasDePrueba.length > 0;
             return (
               <div key={t.id} className="flex flex-col rounded-[13px] border border-border bg-surface p-5">
                 <div className="mb-3 flex items-start justify-between gap-2">
@@ -204,7 +218,19 @@ export default async function TemplatesPage() {
                 />
 
                 {t.status !== "DELETED" && (
-                  <div className="mt-3 border-t border-border pt-3">
+                  <div className="mt-3 flex flex-col items-start gap-3 border-t border-border pt-3">
+                    {sePuedeProbar && (
+                      <ProbarPlantilla
+                        templateId={t.id}
+                        workspaceId={workspaceId ?? ""}
+                        bodyText={t.body_text}
+                        variableCount={t.variable_count ?? 0}
+                        emparejamiento={t.variables_origen as VariableDePlantilla[] | null}
+                        buttons={buttons}
+                        propias={(propias ?? []) as VariablePersonalizada[]}
+                        lineas={lineasDePrueba}
+                      />
+                    )}
                     <DeleteTemplateButton templateId={t.id} templateName={t.meta_template_name} />
                   </div>
                 )}
