@@ -240,6 +240,7 @@ export function Agenda({
                           </span>{" "}
                           <span className="text-muted">{e.contacto}</span>
                           <span className="block truncate">{e.titulo}</span>
+                          {e.confirmada && e.estado === "confirmado" && <span className="block truncate text-[10px] font-medium text-success">✓ Confirmó que asiste</span>}
                           {e.agendado_por && <span className="block truncate text-[10px] text-muted">Agendado por: {e.agendado_por}</span>}
                           {e.origen === "google" && (
                             <span className="block truncate text-[10px] text-info">Desde Google Calendar{e.contact_id ? "" : " · sin contacto en el CRM"}</span>

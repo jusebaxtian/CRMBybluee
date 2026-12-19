@@ -31,7 +31,12 @@ import {
 
 type Supabase = ReturnType<typeof createAdminClient>;
 
-export type MensajeDeCita = { texto: string; opciones?: string[] };
+export type MensajeDeCita = {
+  texto: string;
+  opciones?: string[];
+  /** Las opciones son para mover esta cita en concreto. */
+  citaId?: string;
+};
 export type ResultadoDeCita = {
   mensajes: MensajeDeCita[];
   /** Si viene, el chat pasa a una persona con este motivo. */
@@ -48,6 +53,8 @@ export type ContextoDeCitas = {
   oferta: string[];
   /** Chat de prueba: consulta los horarios reales, pero no reserva ni avisa. */
   simular?: boolean;
+  /** La orden es sobre esta cita (botones del recordatorio), aunque el cliente tenga varias. */
+  citaId?: string | null;
 };
 
 /** Cuantas citas futuras puede tener un mismo contacto por medio del agente. */
@@ -148,7 +155,13 @@ function ofrecer(libres: string[], orden: Pick<OrdenDeCita, "dia" | "jornada">, 
 
 export async function ejecutarOrden(supabase: Supabase, ctx: ContextoDeCitas, orden: OrdenDeCita): Promise<ResultadoDeCita> {
   const { config, workspaceId } = ctx;
-  const citas = await citasDelContacto(supabase, workspaceId, ctx.contactId);
+  const todas = await citasDelContacto(supabase, workspaceId, ctx.contactId);
+  const citas = ctx.citaId ? todas.filter((c) => c.id === ctx.citaId) : todas;
+  if (ctx.citaId && citas.length === 0) {
+    return { mensajes: [{ texto: "Esa cita ya no está activa. Si quieres agendar otra, dime qué día te sirve y te muestro los horarios. 🙌" }] };
+  }
+
+  if (orden.accion === "confirmar") return confirmar(supabase, ctx, citas[0] ?? null);
 
   if (orden.accion === "consultar") {
     if (citas.length === 0) {
@@ -191,11 +204,13 @@ export async function ejecutarOrden(supabase: Supabase, ctx: ContextoDeCitas, or
   if ("error" in calendario) return { mensajes: [{ texto: SIN_AGENDA }], pasarAHumano: `quiere una cita y ${calendario.error}` };
 
   const libres = horariosLibres(config, servicio, calendario.ocupados, Date.now());
-  if (!inicio) return ofrecer(libres, orden, orden.accion === "horarios" ? undefined : "📅 Elige uno de estos horarios para dejarla lista:");
+  const deEstaCita = (r: ResultadoDeCita): ResultadoDeCita =>
+    ctx.citaId ? { ...r, mensajes: r.mensajes.map((m) => (m.opciones ? { ...m, citaId: ctx.citaId! } : m)) } : r;
+  if (!inicio) return deEstaCita(ofrecer(libres, orden, orden.accion === "horarios" ? undefined : "📅 Elige uno de estos horarios para dejarla lista:"));
 
   const dia = diaDe(inicio);
   if (!estaLibre(config, servicio, calendario.ocupados, Date.now(), inicio)) {
-    return ofrecer(libres, { dia, jornada: null }, "Ese horario no está disponible. Estos sí:");
+    return deEstaCita(ofrecer(libres, { dia, jornada: null }, "Ese horario no está disponible. Estos sí:"));
   }
   if (orden.accion === "agendar" && citas.length >= MAX_CITAS_POR_CONTACTO) {
     return {
@@ -260,7 +275,7 @@ export async function ejecutarOrden(supabase: Supabase, ctx: ContextoDeCitas, or
     if (ahora.some((c) => Date.parse(c.inicio) === Date.parse(inicio))) return { mensajes: [] };
     const tomado = { start: inicio, end: sumarMinutos(inicio, servicio.minutos) };
     const restantes = horariosLibres(config, servicio, [...calendario.ocupados, tomado], Date.now());
-    return ofrecer(restantes, { dia, jornada: null }, "Ese horario se acaba de ocupar. Estos siguen libres:");
+    return deEstaCita(ofrecer(restantes, { dia, jornada: null }, "Ese horario se acaba de ocupar. Estos siguen libres:"));
   }
 
   let meetUrl = cita?.meet_url ?? null;
@@ -295,6 +310,27 @@ export async function ejecutarOrden(supabase: Supabase, ctx: ContextoDeCitas, or
   return { mensajes: [{ texto: confirmacion(meetUrl) }] };
 }
 
+/** El cliente dice que si asistira: queda anotado en la Agenda y se le avisa al equipo una sola vez. */
+async function confirmar(supabase: Supabase, ctx: ContextoDeCitas, cita: CitaIa | null): Promise<ResultadoDeCita> {
+  if (!cita) {
+    return { mensajes: [{ texto: "No veo una cita agendada a tu nombre. ¿Quieres que te muestre los horarios disponibles?" }] };
+  }
+  const { data: nueva, error } = await supabase
+    .from("agenda_eventos")
+    .update({ confirmada_el: new Date().toISOString() })
+    .eq("id", cita.id)
+    .is("confirmada_el", null)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    console.error(`citas IA: no se pudo anotar la confirmación (workspace=${ctx.workspaceId}):`, error.message);
+    return { mensajes: [{ texto: "¡Gracias por avisar! Ya se lo paso al equipo. 🙌" }], pasarAHumano: "confirmó que asistirá a su cita y no se pudo anotar en la Agenda." };
+  }
+  if (nueva) await avisarCita(supabase, ctx, "✅ Un cliente confirmó su cita", `${cita.titulo} · ${textoDeFecha(cita.inicio)}`);
+  const donde = cita.meet_url ? `\n💻 ${cita.meet_url}` : ctx.config.lugar && !ctx.config.conMeet ? `\n📍 ${ctx.config.lugar}` : "";
+  return { mensajes: [{ texto: `✅ ¡Gracias por confirmar! Te esperamos el ${textoDeFecha(cita.inicio)}.${donde}` }] };
+}
+
 async function cancelar(supabase: Supabase, ctx: ContextoDeCitas, cita: CitaIa | null): Promise<ResultadoDeCita> {
   if (!cita) {
     const texto = ctx.simular
@@ -326,7 +362,7 @@ async function cancelar(supabase: Supabase, ctx: ContextoDeCitas, cita: CitaIa |
 }
 
 /** Campana y celular para los duenos, los administradores y el asesor del chat. Nunca lanza. */
-async function avisarCita(supabase: Supabase, ctx: ContextoDeCitas, titulo: string, cuerpo: string) {
+export async function avisarCita(supabase: Supabase, ctx: Pick<ContextoDeCitas, "workspaceId" | "conversationId">, titulo: string, cuerpo: string) {
   try {
     const [{ data: admins }, { data: chat }] = await Promise.all([
       supabase.from("workspace_members").select("user_id").eq("workspace_id", ctx.workspaceId).in("role", ["owner", "admin"]),

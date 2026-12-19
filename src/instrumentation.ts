@@ -35,6 +35,7 @@ export async function register() {
   const { processDueReminders } = await import("@/lib/recordatorios/scheduler");
   const { procesarMensajesProgramados } = await import("@/lib/mensajes-programados/envio");
   const { avisarCitasProximas } = await import("@/lib/agenda/aviso-de-cita");
+  const { recordarCitasAClientes } = await import("@/lib/agenda/recordatorio-cita");
   const { procesarEsperasDeFlujos } = await import("@/lib/flujos/scheduler");
 
   const { avisarMesesGanados } = await import("@/lib/referidos/avisos");
@@ -69,6 +70,8 @@ export async function register() {
     // Cada 30 s: el mensaje programado para las 3:00 debe salir a las 3:00, no a las 3:01.
     { nombre: "mensajes programados", cadaMs: 30_000, correr: procesarMensajesProgramados },
     { nombre: "avisos de citas", cadaMs: MINUTO, correr: avisarCitasProximas },
+    // Cada minuto: el recordatorio al cliente con los botones para confirmar, cambiar o cancelar (0208).
+    { nombre: "recordatorios de citas a clientes", cadaMs: MINUTO, correr: recordarCitasAClientes },
     // Cada 30 s y no cada minuto: una espera de "5 minutos" que se dispara a
     // los 5:59 se siente rota, y el trabajo no cuesta nada cuando no hay nada
     // vencido -- es una consulta sobre un indice parcial.

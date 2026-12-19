@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { callAiProvider, type ChatTurn } from "@/lib/ai/providers";
@@ -8,6 +9,7 @@ import { buildSystemPrompt, interpretAiReply, customerRequestedHuman, responderC
 import { agendaDelAgente, ejecutarOrden, type MensajeDeCita } from "@/lib/agenda/agendar-ia";
 import { ajustarOrden, errorDeConfig, leerConfig, seccionDeCitas, textoConHorarios, type OrdenDeCita } from "@/lib/agenda/citas-ia";
 import { duenoDelEspacio } from "@/lib/agenda/calendario-del-equipo";
+import { PLANTILLA_RECORDATORIO, asegurarPlantillasDeCita } from "@/lib/agenda/plantillas-cita";
 import { conexionGoogleDe } from "@/lib/agenda/contexto-de-cita";
 import { getEnabledModuleKeys } from "@/lib/entitlements";
 import { MODULO_GOOGLE_CALENDAR } from "@/lib/integraciones/google/contexto";
@@ -188,6 +190,16 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
       .update({ api_key: apiKey, provider })
       .eq("workspace_id", workspaceId)
       .neq("api_key", apiKey);
+  }
+
+  // El recordatorio necesita una plantilla aprobada cuando el cliente lleva mas de
+  // 24 horas sin escribir. Se pide a Meta ya, para que este lista antes de la primera cita.
+  if (agenda?.agenda_activa && leerConfig(agenda.agenda_config).recordatorioMin > 0) {
+    const admin = createAdminClient();
+    after(async () => {
+      const r = await asegurarPlantillasDeCita(admin, workspaceId, [PLANTILLA_RECORDATORIO]);
+      if (r.fallos.length > 0) console.error(`recordatorio de cita: plantilla no creada (workspace=${workspaceId}):`, r.fallos.join(" | "));
+    });
   }
 
   revalidatePath("/dashboard/settings");

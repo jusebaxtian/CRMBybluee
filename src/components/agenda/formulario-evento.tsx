@@ -268,6 +268,12 @@ export function FormularioEvento({
           </p>
         )}
 
+        {existente && !cancelada && (existente.confirmada || existente.recordatorio_enviado) && (
+          <p className={`rounded-[9px] px-3 py-2 text-xs ${existente.confirmada ? "bg-success/10 text-success" : "bg-info/10 text-foreground"}`}>
+            {existente.confirmada ? "✓ El cliente confirmó que asistirá." : "Ya se le envió el recordatorio. Todavía no ha confirmado."}
+          </p>
+        )}
+
         {cancelada && <p className="rounded-[9px] border border-border bg-background px-3 py-2 text-xs text-muted">{existente?.cancelado_desde === "google" ? "Esta cita se canceló desde Google Calendar." : "Esta cita está cancelada."}</p>}
 
         {!existente && (

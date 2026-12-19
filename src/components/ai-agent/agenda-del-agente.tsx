@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CalendarCheck, Plus, Trash2 } from "lucide-react";
-import { DIAS, leerConfig, type ConfigDeAgenda, type Franja } from "@/lib/agenda/citas-ia";
+import { DIAS, RECORDATORIO_MAXIMO, RECORDATORIO_MINIMO, leerConfig, type ConfigDeAgenda, type Franja } from "@/lib/agenda/citas-ia";
 
 /** Estado del Google Calendar del dueno del espacio: ahi caen las citas que agenda la IA. */
 export type CalendarioDelEspacio = { moduloIncluido: boolean; conectado: boolean; cuenta: string | null };
@@ -26,6 +26,78 @@ const DESCANSO = [0, 5, 10, 15, 20, 30, 45, 60];
 
 /** Agrega el valor guardado si no es uno de los de la lista, para no cambiarlo sin querer. */
 const conActual = (lista: readonly number[], actual: number) => (lista.includes(actual) ? [...lista] : [...lista, actual].sort((a, b) => a - b));
+
+const UNIDADES = [
+  { minutos: 1, texto: "minutos" },
+  { minutos: 60, texto: "horas" },
+  { minutos: 1440, texto: "días" },
+];
+const unidadDe = (minutos: number) => [...UNIDADES].reverse().find((u) => minutos % u.minutos === 0)!.minutos;
+
+/** Cuanto antes de la cita se le recuerda al cliente (0208). 0 = apagado. */
+function Recordatorio({ minutos, onCambio }: { minutos: number; onCambio: (m: number) => void }) {
+  const [unidad, setUnidad] = useState(() => unidadDe(minutos || 60));
+  const [cantidad, setCantidad] = useState(() => String((minutos || 60) / unidadDe(minutos || 60)));
+  const enLimites = (m: number) => Math.min(RECORDATORIO_MAXIMO, Math.max(RECORDATORIO_MINIMO, Math.round(m) || 60));
+  const aplicar = (c: string, u: number) => onCambio(enLimites(Number(c) * u));
+  return (
+    <div className="rounded-md border border-border p-3">
+      <label className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+        <input
+          type="checkbox"
+          checked={minutos > 0}
+          onChange={(e) => (e.target.checked ? aplicar(cantidad, unidad) : onCambio(0))}
+          className="h-4 w-4 rounded border-border"
+        />
+        Recordarle la cita al cliente y pedirle que confirme
+      </label>
+      {minutos > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-foreground">
+          <input
+            aria-label="Cuánto tiempo antes"
+            type="number"
+            min={1}
+            value={cantidad}
+            onChange={(e) => {
+              setCantidad(e.target.value);
+              aplicar(e.target.value, unidad);
+            }}
+            onBlur={() => {
+              // Lo que se ve es lo que se guarda: fuera de limites o vacio, se muestra el valor corregido.
+              const m = enLimites(Number(cantidad) * unidad);
+              const u = m % unidad === 0 ? unidad : unidadDe(m);
+              setUnidad(u);
+              setCantidad(String(m / u));
+              onCambio(m);
+            }}
+            className={`${campo} !w-20`}
+          />
+          <select
+            aria-label="Unidad de tiempo"
+            value={unidad}
+            onChange={(e) => {
+              setUnidad(Number(e.target.value));
+              aplicar(cantidad, Number(e.target.value));
+            }}
+            className={`${campo} !w-auto`}
+          >
+            {UNIDADES.map((u) => (
+              <option key={u.minutos} value={u.minutos}>
+                {u.texto}
+              </option>
+            ))}
+          </select>
+          antes de la cita
+        </div>
+      )}
+      <p className="mt-2 text-[11px] text-muted">
+        Solo les llega a los clientes con una cita agendada por el agente, con botones para confirmar, cambiarla o cancelarla. Si la agendó
+        muy cerca de la hora, no se le envía. Cuando el cliente lleva más de 24 horas sin escribir sale como plantilla, y Meta cobra ese
+        mensaje. Desde {RECORDATORIO_MINIMO} minutos hasta {RECORDATORIO_MAXIMO / 1440} días antes.
+      </p>
+    </div>
+  );
+}
 
 /**
  * Especialidad opcional del agente: agendar citas (0207). Va dentro del
@@ -295,6 +367,8 @@ export function AgendaDelAgente({
               Pedir el correo para que Google le envíe la invitación
             </label>
           </div>
+
+          <Recordatorio minutos={c.recordatorioMin} onCambio={(recordatorioMin) => cambiar({ recordatorioMin })} />
         </div>
       )}
     </div>

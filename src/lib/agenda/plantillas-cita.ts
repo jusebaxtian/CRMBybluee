@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import definicion from "@/lib/agenda/plantillas-cita.json";
-import { ErrorDeMeta, createMetaTemplate } from "@/lib/whatsapp/graph";
+import { ErrorDeMeta, createMetaTemplate, type TemplateButtonInput } from "@/lib/whatsapp/graph";
 import { wabasDelEspacio } from "@/lib/whatsapp/wabas";
 import { textoDeFecha } from "@/lib/agenda/tiempo";
 
@@ -16,6 +16,25 @@ import { textoDeFecha } from "@/lib/agenda/tiempo";
 
 export const IDIOMA_CITA = definicion.language;
 export const PLANTILLAS_CITA = definicion.plantillas;
+
+type PlantillaDelCrm = {
+  name: string;
+  alternativas?: readonly string[];
+  body: string;
+  ejemplos: string[];
+  boton?: { text: string; url: string } | null;
+  /** Botones de respuesta rapida. */
+  rapidos?: string[];
+};
+
+/** El recordatorio al cliente (0208), para cuando lleva mas de 24 horas sin escribir. */
+export const PLANTILLA_RECORDATORIO: PlantillaDelCrm = {
+  name: "recordatorio_cita",
+  alternativas: ["recordatorio_cita_v2"],
+  body: "Hola {{1}}, te recordamos tu cita con {{2}}: {{3}}.\n\nFecha y hora: {{4}} (hora de Colombia).\nLugar: {{5}}\n\n¿Nos confirmas que vas a asistir? Responde con uno de los botones.",
+  ejemplos: ["Marcela", "Clínica Dental Sonrisas", "Cita de valoración", "jueves 22 de octubre, 3:00 p. m.", "Calle 10 # 43-20, consultorio 305"],
+  rapidos: ["Confirmar asistencia", "Cambiar la cita", "Cancelar la cita"],
+};
 
 export function plantillaDeCita(conMeet: boolean) {
   return PLANTILLAS_CITA.find((p) => p.conMeet === conMeet)!;
@@ -78,7 +97,8 @@ export function codigoDeMeet(url: string | null | undefined): string | null {
  */
 export async function asegurarPlantillasDeCita(
   supabase: SupabaseClient,
-  workspaceId: string
+  workspaceId: string,
+  plantillas: readonly PlantillaDelCrm[] = PLANTILLAS_CITA
 ): Promise<{ creadas: number; existentes: number; fallos: string[] }> {
   const resultado = { creadas: 0, existentes: 0, fallos: [] as string[] };
   const wabas = await wabasDelEspacio(supabase, workspaceId);
@@ -90,11 +110,14 @@ export async function asegurarPlantillasDeCita(
       .eq("workspace_id", workspaceId)
       .eq("waba_id", waba.wabaId)
       .eq("language", IDIOMA_CITA)
-      .in("meta_template_name", PLANTILLAS_CITA.flatMap(nombresDePlantilla));
+      .in("meta_template_name", plantillas.flatMap(nombresDePlantilla));
     const existentes = new Set((ya ?? []).map((t) => t.meta_template_name as string));
 
-    for (const p of PLANTILLAS_CITA) {
+    for (const p of plantillas) {
       const nombres = nombresDePlantilla(p);
+      const botones: TemplateButtonInput[] = p.boton
+        ? [{ type: "URL", text: p.boton.text, url: p.boton.url }]
+        : (p.rapidos ?? []).map((text) => ({ type: "QUICK_REPLY", text }));
       if (nombres.some((n) => existentes.has(n))) {
         resultado.existentes += 1;
         continue;
@@ -108,7 +131,7 @@ export async function asegurarPlantillasDeCita(
             category: definicion.category as "UTILITY",
             bodyText: p.body,
             ejemplos: p.ejemplos,
-            buttons: p.boton ? [{ type: "URL", text: p.boton.text, url: p.boton.url }] : undefined,
+            buttons: botones.length > 0 ? botones : undefined,
           });
           const { error } = await supabase.from("templates").upsert(
             {
@@ -119,7 +142,7 @@ export async function asegurarPlantillasDeCita(
               category: definicion.category,
               status: creada.status,
               body_text: p.body,
-              buttons: p.boton ? [{ type: "URL", text: p.boton.text, url: p.boton.url }] : null,
+              buttons: botones.length > 0 ? botones : null,
               variable_count: p.ejemplos.length,
               variables_origen: null,
               synced_at: new Date().toISOString(),

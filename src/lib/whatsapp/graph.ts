@@ -655,7 +655,9 @@ export async function sendTemplateMessage(
   // Fills the one {{1}} a URL button's link is allowed to carry — e.g. the
   // contact's name appended to a tracking link. Index must match the
   // button's position among the template's URL/QUICK_REPLY buttons.
-  buttonUrlParam?: { index: number; value: string }
+  buttonUrlParam?: { index: number; value: string },
+  /** Lo que devuelve cada boton de respuesta rapida al tocarlo, en orden. Sin esto vuelve su texto. */
+  quickReplyPayloads?: string[]
 ): Promise<{ messages: { id: string }[] }> {
   const template: Record<string, unknown> = { name: templateName, language: { code: language } };
   const components: Record<string, unknown>[] = [];
@@ -687,6 +689,9 @@ export async function sendTemplateMessage(
       parameters: [{ type: "text", text: buttonUrlParam.value }],
     });
   }
+  quickReplyPayloads?.forEach((payload, i) =>
+    components.push({ type: "button", sub_type: "quick_reply", index: String(i), parameters: [{ type: "payload", payload }] })
+  );
   if (components.length > 0) template.components = components;
 
   return graphFetch(`/${phoneNumberId}/messages`, {

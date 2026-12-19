@@ -32,6 +32,8 @@ export type ConfigDeAgenda = {
   lugar: string;
   /** Que datos pedir antes de agendar, ademas del nombre. */
   datos: string;
+  /** Minutos antes de la cita en que se le recuerda al cliente (0208). 0 = sin recordatorio. */
+  recordatorioMin: number;
 };
 
 export const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"] as const;
@@ -52,7 +54,11 @@ export const CONFIG_INICIAL: ConfigDeAgenda = {
   pedirCorreo: false,
   lugar: "",
   datos: "",
+  recordatorioMin: 60,
 };
+
+export const RECORDATORIO_MINIMO = 10;
+export const RECORDATORIO_MAXIMO = 7 * 1440;
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const minutosDe = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
@@ -95,6 +101,7 @@ export function leerConfig(crudo: unknown): ConfigDeAgenda {
     pedirCorreo: c.pedirCorreo === true,
     lugar: String(c.lugar ?? "").trim().slice(0, 300),
     datos: String(c.datos ?? "").trim().slice(0, 300),
+    recordatorioMin: c.recordatorioMin === 0 ? 0 : entero(c.recordatorioMin, RECORDATORIO_MINIMO, RECORDATORIO_MAXIMO, CONFIG_INICIAL.recordatorioMin),
   };
 }
 
@@ -224,7 +231,7 @@ export function elegirOferta(libres: string[], pedido: { dia?: string | null; jo
 // ── La orden de la IA ───────────────────────────────────────────────────────
 
 export type OrdenDeCita = {
-  accion: "horarios" | "agendar" | "cambiar" | "cancelar" | "consultar";
+  accion: "horarios" | "agendar" | "cambiar" | "cancelar" | "consultar" | "confirmar";
   /** "2026-12-19", si la fecha es valida. */
   dia: string | null;
   /** "15:00", si la hora es valida. */
@@ -237,7 +244,7 @@ export type OrdenDeCita = {
   datos: string | null;
 };
 
-const ACCIONES = ["ninguna", "horarios", "agendar", "cambiar", "cancelar", "consultar", "pasar_a_persona"] as const;
+const ACCIONES = ["ninguna", "horarios", "agendar", "cambiar", "cancelar", "consultar", "confirmar", "pasar_a_persona"] as const;
 
 /**
  * El formulario que la IA llena en cada respuesta. Antes la orden iba escrita
@@ -384,6 +391,8 @@ export function ajustarOrden(
   orden: OrdenDeCita | null,
   d: { historial: { role: string; content: string }[]; oferta: string[]; tieneCita: boolean }
 ): OrdenDeCita | null {
+  // Sin cita no hay asistencia que confirmar: un "si, confirmo" es que quiere la hora que eligio.
+  if (orden?.accion === "confirmar" && !d.tieneCita) orden = { ...orden, accion: "agendar" };
   if (!orden || (orden.accion !== "agendar" && orden.accion !== "cambiar")) return orden;
   let nueva = orden;
   const desde = d.historial.findLastIndex((t) => t.role === "assistant" && t.content.includes(MOSTRO_HORARIOS));
@@ -447,7 +456,7 @@ Los horarios y la reserva los maneja el sistema. Tú decides en cada respuesta u
 - "cambiar": mover su cita a otra hora. Si no ha dicho la nueva hora, deja "dia" y "hora" vacíos y el sistema le muestra opciones.
 - "cancelar": cancelar su cita, solo si lo pide con claridad.
 - "consultar": decirle cuándo es su cita.
-- "pasar_a_persona": solo si pide hablar con una persona, hace un reclamo serio o pregunta algo que no puedes resolver. Querer una cita NUNCA es motivo para esto.
+${tieneCita ? '- "confirmar": anotar que SÍ asistirá a la cita que ya tiene. Úsala cuando responda que sí al recordatorio o diga que ahí estará. Si dice que no puede ir, pregúntale si prefiere cambiarla o cancelarla.\n' : ""}- "pasar_a_persona": solo si pide hablar con una persona, hace un reclamo serio o pregunta algo que no puedes resolver. Querer una cita NUNCA es motivo para esto.
 - "ninguna": conversar, responder una duda, pedir un dato que falta, o contestar cuando agradece o se despide.
 
 Pasos:
@@ -465,7 +474,7 @@ Reglas del "mensaje":
 Servicios: ${c.servicios.map((s) => `${s.nombre} (${s.minutos} min)`).join(", ")}.
 Horario general de atención: ${horarioEnTexto(c)}.${c.atiendeFestivos ? "" : " No se atiende en festivos."}
 Modalidad: ${c.conMeet ? "reunión virtual por Google Meet (el enlace lo envía el sistema)" : c.lugar ? `presencial. ${c.lugar}` : "presencial"}.
-Este cliente ${tieneCita ? "YA TIENE una cita agendada por ti: no uses las acciones horarios ni agendar salvo que pida claramente otra; ayúdale si quiere consultarla, cambiarla o cancelarla." : "todavía no tiene cita."}
+Este cliente ${tieneCita ? "YA TIENE una cita agendada por ti: no uses las acciones horarios ni agendar salvo que pida claramente otra; ayúdale si quiere confirmarla, consultarla, cambiarla o cancelarla." : "todavía no tiene cita."}
 
 Fechas (usa esta tabla, no las calcules):
 ${calendario}`;
@@ -473,6 +482,7 @@ ${calendario}`;
 
 /** Los mensajes de citas que salieron del CRM: al modelo no le llega su contenido. */
 export const ORIGEN_AGENDA = "agenda";
+const ES_RECORDATORIO = /^(⏰ )?Hola[^\n]{0,80}, te recordamos tu cita/;
 const ES_OFERTA = /^(📅|Ese horario|Ese día|No tengo)/;
 
 /**
@@ -483,6 +493,7 @@ const ES_OFERTA = /^(📅|Ese horario|Ese día|No tengo)/;
 export function notaParaLaIa(m: { direction?: string; origen?: string | null; body?: string | null }): string | null {
   if (m.direction === "in") return null;
   const cuerpo = m.body ?? "";
+  if (ES_RECORDATORIO.test(cuerpo)) return "[Sistema: se le recordó su cita y se le preguntó si va a asistir]";
   if (m.origen === ORIGEN_AGENDA) {
     if (cuerpo.startsWith(PIDE_DATOS)) return "[Sistema: el horario que eligió está libre; se le pidieron sus datos para reservarlo]";
     return ES_OFERTA.test(cuerpo) ? MOSTRO_HORARIOS : "[Sistema: se le envió la información de su cita]";
@@ -513,12 +524,17 @@ export function textoDeOferta(opciones: string[], aviso?: string | null): string
 }
 
 const PREFIJO_FILA = "cita:";
-export const idDeFila = (iso: string) => `${PREFIJO_FILA}${iso}`;
+/** Con `citaId`, la fila mueve esa cita (viene del boton "Cambiar la cita" del recordatorio). */
+export const idDeFila = (iso: string, citaId?: string) => `${PREFIJO_FILA}${iso}${citaId ? `|${citaId}` : ""}`;
+export function leerFila(id: string | null | undefined): { inicio: string; citaId: string | null } | null {
+  if (!id?.startsWith(PREFIJO_FILA)) return null;
+  const [inicio, citaId] = id.slice(PREFIJO_FILA.length).split("|");
+  return Number.isNaN(Date.parse(inicio)) ? null : { inicio, citaId: citaId || null };
+}
 /** El cliente toco un horario de la lista: lo que queda escrito en el chat. null si no es una fila de citas. */
 export function textoDeFilaElegida(id: string | null | undefined): string | null {
-  if (!id?.startsWith(PREFIJO_FILA)) return null;
-  const iso = id.slice(PREFIJO_FILA.length);
-  return Number.isNaN(Date.parse(iso)) ? null : `Elijo el ${textoDeFecha(iso)}`;
+  const fila = leerFila(id);
+  return fila && `Elijo el ${textoDeFecha(fila.inicio)}`;
 }
 
 const PIDE_DATOS = "¡Ese horario está libre! ";

@@ -74,6 +74,9 @@ export type EventoAgenda = {
   agendado_por: string | null;
   /** Una cita del calendario del dueno que este vendedor no puede ver: solo bloquea la hora. */
   solo_ocupado?: boolean;
+  /** El cliente confirmo que asistira, respondiendo el recordatorio (0208). */
+  confirmada?: boolean;
+  recordatorio_enviado?: boolean;
 };
 
 type Entrada = {
@@ -347,7 +350,7 @@ export async function listarEventosEntre(desdeIso: string, hastaIso: string): Pr
   if ("error" in ctx) return [];
   const { data } = await ctx.supabase
     .from("agenda_eventos")
-    .select("id, titulo, descripcion, inicio, fin, invitado_email, invitados, con_meet, meet_url, estado, cancelado_desde, conversation_id, contact_id, created_by, origen, nombre_externo, contacts(name, wa_id)")
+    .select("id, titulo, descripcion, inicio, fin, invitado_email, invitados, con_meet, meet_url, estado, cancelado_desde, conversation_id, contact_id, created_by, origen, nombre_externo, confirmada_el, recordatorio_cliente_el, contacts(name, wa_id)")
     .eq("workspace_id", ctx.workspaceId)
     .gte("inicio", desdeIso)
     .lt("inicio", hastaIso)
@@ -370,6 +373,8 @@ export async function listarEventosEntre(desdeIso: string, hastaIso: string): Pr
       conversation_id: (e.conversation_id as string | null) ?? null,
       contact_id: (e.contact_id as string | null) ?? null,
       contacto: c?.name?.trim() || c?.wa_id || (e.nombre_externo as string | null) || (e.invitado_email as string | null) || "Contacto",
+      confirmada: !!e.confirmada_el,
+      recordatorio_enviado: !!e.recordatorio_cliente_el,
       origen: e.origen === "google" ? ("google" as const) : ("crm" as const),
       // La de Google la agenda el cliente o la persona en Gmail: no "Agendado por" alguien del equipo.
       agendado_por: e.origen === "google" ? null : e.origen === "asesoria" ? "Página de asesorías" : e.origen === "ia" ? "Agente de IA" : e.created_by ? (nombres.get(e.created_by as string) ?? null) : null,

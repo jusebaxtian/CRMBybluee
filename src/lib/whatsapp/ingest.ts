@@ -14,7 +14,8 @@ import { getMediaUrl, downloadMedia } from "@/lib/whatsapp/graph";
 import { notifyNewMessage } from "@/lib/push/send";
 import { vistaPreviaDeMensaje } from "@/lib/push/aviso";
 import { maybeRespondWithAiAgent } from "@/lib/ai/agent";
-import { textoDeFilaElegida } from "@/lib/agenda/citas-ia";
+import { leerFila, textoDeFilaElegida } from "@/lib/agenda/citas-ia";
+import { leerBoton, responderRecordatorio } from "@/lib/agenda/recordatorio-cita";
 import { espacioPausado } from "@/lib/billing/pausa";
 import { transcribeAudio } from "@/lib/ai/providers";
 import { toPublicUrl } from "@/lib/supabase/config";
@@ -625,6 +626,19 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
 
         // Cuenta pausada: ni flujos, ni automatizaciones, ni IA.
         if (pausado) continue;
+
+        // Botones del recordatorio de la cita (0208), o la nueva hora que eligio
+        // despues de tocar "Cambiar la cita": se resuelven sin pasar por la IA.
+        const filaDeCita = leerFila(filaElegida?.id);
+        const delRecordatorio = filaDeCita?.citaId
+          ? { accion: "cambiar" as const, citaId: filaDeCita.citaId, inicio: filaDeCita.inicio }
+          : leerBoton(tappedButtonPayload);
+        if (delRecordatorio) {
+          void responderRecordatorio(supabase, { workspaceId, conversationId: conversation.id, contactId: contact.id, waId, ...delRecordatorio }).catch((err) =>
+            console.error(`recordatorio de cita sin responder: workspace=${workspaceId} conversacion=${conversation.id}:`, err)
+          );
+          continue;
+        }
 
         // Eligio un horario de cita: lo termina el agente de IA que se lo ofrecio.
         if (horarioElegido) {

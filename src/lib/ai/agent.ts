@@ -463,7 +463,7 @@ export async function responderConCitas(
     {
       role: "user",
       content:
-        '[Sistema: tu mensaje anterior NO se envió, porque afirmaste o prometiste algo de la cita sin elegir la acción, y el sistema no hizo nada. Responde de nuevo eligiendo la acción correcta: si ya eligió horario y tienes sus datos, "agendar"; si no ha elegido horario, "horarios"; si falta un dato, "ninguna" y pídeselo.]',
+        '[Sistema: tu mensaje anterior NO se envió, porque afirmaste o prometiste algo de la cita sin elegir la acción, y el sistema no hizo nada. Responde de nuevo eligiendo la acción correcta: si ya eligió horario y tienes sus datos, "agendar"; si no ha elegido horario, "horarios"; si ya tiene cita y dice que sí asistirá, "confirmar"; si falta un dato, "ninguna" y pídeselo.]',
     },
   ]);
   if (sirve(segunda)) return segunda;
@@ -474,7 +474,7 @@ export async function responderConCitas(
 }
 
 /** Manda los mensajes de citas: los horarios como lista para tocar y, si WhatsApp no la acepta, como texto. */
-async function enviarMensajesDeCita(
+export async function enviarMensajesDeCita(
   supabase: ReturnType<typeof createAdminClient>,
   d: { conversationId: string; cuenta: { phone_number_id: string; access_token: string }; waId: string; mensajes: MensajeDeCita[] }
 ) {
@@ -487,7 +487,7 @@ async function enviarMensajesDeCita(
           d.waId,
           m.texto,
           "Elegir horario",
-          m.opciones.map((iso) => ({ id: idDeFila(iso), title: tituloDeFila(iso) }))
+          m.opciones.map((iso) => ({ id: idDeFila(iso, m.citaId), title: tituloDeFila(iso) }))
         ).catch((err) => {
           console.error(`citas IA: la lista no salió, va como texto (conversacion=${d.conversationId}):`, err instanceof Error ? err.message : err);
           return comoTexto();
