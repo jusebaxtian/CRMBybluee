@@ -29,8 +29,9 @@ type PlantillaDelCrm = {
 
 /** El recordatorio al cliente (0208), para cuando lleva mas de 24 horas sin escribir. */
 export const PLANTILLA_RECORDATORIO: PlantillaDelCrm = {
-  name: "recordatorio_cita",
-  alternativas: ["recordatorio_cita_v2"],
+  // Nombre propio del CRM: varios clientes ya tienen una "recordatorio_cita" suya, con otro texto.
+  name: "crm_recordatorio_cita_confirmar",
+  alternativas: ["crm_recordatorio_cita_confirmar_v2"],
   body: "Hola {{1}}, te recordamos tu cita con {{2}}: {{3}}.\n\nFecha y hora: {{4}} (hora de Colombia).\nLugar: {{5}}\n\n¿Nos confirmas que vas a asistir? Responde con uno de los botones.",
   ejemplos: ["Marcela", "Clínica Dental Sonrisas", "Cita de valoración", "jueves 22 de octubre, 3:00 p. m.", "Calle 10 # 43-20, consultorio 305"],
   rapidos: ["Confirmar asistencia", "Cambiar la cita", "Cancelar la cita"],

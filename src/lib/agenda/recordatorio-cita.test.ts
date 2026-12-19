@@ -77,7 +77,7 @@ function montar(d: { citas?: Fila[]; agentes?: Fila[]; escribio?: string; planti
     agenda_eventos: d.citas ?? [cita()],
     ai_agents: d.agentes ?? [agente()],
     messages: d.escribio ? [{ conversation_id: "conv", direction: "in", created_at: d.escribio }] : [],
-    templates: d.plantilla ? [{ workspace_id: "w1", waba_id: "waba", language: "es", meta_template_name: "recordatorio_cita", status: d.plantilla, body_text: PLANTILLA_RECORDATORIO.body }] : [],
+    templates: d.plantilla ? [{ workspace_id: "w1", waba_id: "waba", language: "es", meta_template_name: PLANTILLA_RECORDATORIO.name, status: d.plantilla, body_text: PLANTILLA_RECORDATORIO.body }] : [],
     whatsapp_accounts: [{ id: "linea", waba_id: "waba" }],
     workspaces: [{ id: "w1", name: "Clínica Sonrisas" }],
     workspace_members: [{ workspace_id: "w1", user_id: "dueno", role: "owner" }],
@@ -160,7 +160,7 @@ describe("cómo sale", () => {
     await recordarCitasAClientes();
     expect(wa.sendInteractiveButtonsMessage).not.toHaveBeenCalled();
     const args = wa.sendTemplateMessage.mock.calls[0];
-    expect(args[3]).toBe("recordatorio_cita");
+    expect(args[3]).toBe(PLANTILLA_RECORDATORIO.name);
     expect(args[5]).toHaveLength(5);
     expect(args[5].slice(0, 3)).toEqual(["Ana", "Clínica Sonrisas", "Valoración"]);
     expect(args[5][4]).toBe("Calle 10");
@@ -176,6 +176,13 @@ describe("cómo sale", () => {
     await recordarCitasAClientes();
     expect(enviados()).toBe(0);
     expect(mundo.tablas.notifications).toHaveLength(1);
+  });
+
+  it("no usa una plantilla propia del cliente que se llame parecido", async () => {
+    montar({});
+    mundo.tablas.templates.push({ workspace_id: "w1", waba_id: "waba", language: "es", meta_template_name: "recordatorio_cita", status: "APPROVED", body_text: "Hola {{1}}" });
+    await recordarCitasAClientes();
+    expect(enviados()).toBe(0);
   });
 
   it("si WhatsApp lo rechaza, avisa al equipo y no insiste; las demás citas salen", async () => {
