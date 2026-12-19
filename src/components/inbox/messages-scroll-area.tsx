@@ -227,6 +227,22 @@ export function MessagesScrollArea({
     for (const fn of oyentes.current) fn(contenedor);
   }, []);
 
+  // El nombre de quien escribe sale en el primer mensaje de cada tanda, como en
+  // los grupos de WhatsApp: si el anterior es suyo, no se repite.
+  const abreTanda = (i: number) => {
+    const m = messages[i];
+    const anterior = i > 0 ? messages[i - 1] : null;
+    return (
+      !!m.remitente &&
+      (!anterior ||
+        diaDe(m.created_at) !== diaDe(anterior.created_at) ||
+        anterior.direction !== "out" ||
+        anterior.remitente?.clave !== m.remitente.clave)
+    );
+  };
+  // El aviso va solo en la ultima tanda escrita desde el celular: en todas seria ruido.
+  const tandaConAviso = messages.findLastIndex((m, i) => m.remitente?.clave === "app" && abreTanda(i));
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <FechaFija suscribir={suscribir} />
@@ -244,11 +260,7 @@ export function MessagesScrollArea({
       {messages.map((m, i) => {
         // Un separador cada vez que cambia el dia respecto al mensaje anterior.
         const cambiaDeDia = i === 0 || diaDe(m.created_at) !== diaDe(messages[i - 1].created_at);
-        // El nombre de quien escribe sale en el primer mensaje de cada tanda, como en
-        // los grupos de WhatsApp: si el anterior es suyo, no se repite.
         const anterior = i > 0 ? messages[i - 1] : null;
-        const mostrarRemitente =
-          !!m.remitente && (cambiaDeDia || !anterior || anterior.direction !== "out" || anterior.remitente?.clave !== m.remitente.clave);
         const reaccionYaPintada =
           m.message_type === "reaction" && !!m.context_wa_message_id && byWaMessageId.has(m.context_wa_message_id);
         // Sin fila ni separador que mostrar: no se deja un hueco vacio entre mensajes.
@@ -264,7 +276,8 @@ export function MessagesScrollArea({
             {!reaccionYaPintada && (
               <MessageBubble
                 message={m}
-                remitente={mostrarRemitente ? m.remitente : null}
+                remitente={abreTanda(i) ? m.remitente : null}
+                avisoDeLaApp={i === tandaConAviso}
                 quotedMessage={m.context_wa_message_id ? byWaMessageId.get(m.context_wa_message_id) ?? null : null}
                 reacciones={m.wa_message_id ? reacciones.get(m.wa_message_id) : undefined}
                 onReply={onReply}

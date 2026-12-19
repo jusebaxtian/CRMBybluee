@@ -157,10 +157,13 @@ export function MessageBubble({
   onForward,
   onRegistrarPago,
   remitente = null,
+  avisoDeLaApp = false,
 }: {
   message: Message;
   /** Quien lo envio, arriba de la burbuja (solo en el primer mensaje de cada tanda). */
   remitente?: { texto: string; tono: string } | null;
+  /** Solo en la ultima tanda escrita desde el celular: recuerda responder desde el CRM. */
+  avisoDeLaApp?: boolean;
   quotedMessage?: Message | null;
   /** Reacciones vigentes a ESTE mensaje: la del cliente y la de tu equipo. */
   reacciones?: ReaccionesDeUnMensaje;
@@ -339,6 +342,16 @@ export function MessageBubble({
         } ${emojisVisibles.length ? "mb-3" : ""}`}
       >
         {remitente && <span className={`mb-0.5 block text-[11.5px] font-bold leading-tight ${remitente.tono}`}>{remitente.texto}</span>}
+        {remitente && avisoDeLaApp && (
+          <details className="mb-1 text-[11.5px] leading-snug">
+            <summary className="cursor-pointer list-none font-semibold text-amber-200 [&::-webkit-details-marker]:hidden">
+              🚫 Sin respaldo de la API. Responde siempre desde el CRM
+            </summary>
+            <p className="mt-1 rounded-md bg-black/25 px-2 py-1.5 text-white">
+              Este mensaje salió desde el celular: la IA se pausa en este chat y no queda registrado qué asesor respondió.
+            </p>
+          </details>
+        )}
         {m.context_wa_message_id && <CitaDelMensaje quoted={quotedMessage ?? null} out={out} />}
 
         {m.message_type === "image" && m.media_url && (
