@@ -15,6 +15,7 @@ import { agendaDelAgente, citasDelContacto, ejecutarOrden, type MensajeDeCita, t
 import {
   ORIGEN_AGENDA,
   afirmacionSinOrden,
+  ajustarOrden,
   formatoDeCitas,
   textoConHorarios,
   type ConfigDeAgenda,
@@ -624,17 +625,19 @@ export async function maybeRespondWithAiAgent(
   // Especialidad de agendar citas (0207), si el dueno la encendio en este agente.
   const agenda = "agenda_activa" in agent ? await agendaDelAgente(supabase, workspaceId, agent) : null;
 
+  const ofertaPrevia = Array.isArray(conversation.citas_oferta) ? (conversation.citas_oferta as string[]) : [];
   let reply: string;
   let orden: OrdenDeCita | null = null;
   let instrucciones = "";
   try {
     const seccionVendedor = await seccionesDelVendedor(supabase, agent, contactId);
-    const citas = agenda ? seccionDeCitas(agenda, Date.now(), (await citasDelContacto(supabase, workspaceId, contactId)).length > 0) : null;
+    const tieneCita = agenda ? (await citasDelContacto(supabase, workspaceId, contactId)).length > 0 : false;
+    const citas = agenda ? seccionDeCitas(agenda, Date.now(), tieneCita) : null;
     instrucciones = buildSystemPrompt(agent.agent_name, agent.persona, mediaLibrary, citas) + seccionVendedor;
     if (agenda) {
       const r = await responderConCitas(agent, instrucciones, history, agenda);
       reply = r.texto;
-      orden = r.orden;
+      orden = ajustarOrden(r.orden, { historial: history, oferta: ofertaPrevia, tieneCita });
     } else {
       reply = await callAiProvider(agent.provider, agent.api_key, agent.model, instrucciones, history);
     }
@@ -676,7 +679,7 @@ export async function maybeRespondWithAiAgent(
         conversationId,
         config: agenda,
         nombreAgente: agent.agent_name,
-        oferta: Array.isArray(conversation.citas_oferta) ? (conversation.citas_oferta as string[]) : [],
+        oferta: ofertaPrevia,
       },
       orden
     );

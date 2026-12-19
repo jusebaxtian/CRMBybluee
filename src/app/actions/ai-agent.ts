@@ -6,7 +6,7 @@ import { isPlatformAdmin } from "@/lib/admin";
 import { callAiProvider, type ChatTurn } from "@/lib/ai/providers";
 import { buildSystemPrompt, interpretAiReply, customerRequestedHuman, responderConCitas } from "@/lib/ai/agent";
 import { agendaDelAgente, ejecutarOrden, type MensajeDeCita } from "@/lib/agenda/agendar-ia";
-import { errorDeConfig, leerConfig, seccionDeCitas, textoConHorarios, type OrdenDeCita } from "@/lib/agenda/citas-ia";
+import { ajustarOrden, errorDeConfig, leerConfig, seccionDeCitas, textoConHorarios, type OrdenDeCita } from "@/lib/agenda/citas-ia";
 import { duenoDelEspacio } from "@/lib/agenda/calendario-del-equipo";
 import { conexionGoogleDe } from "@/lib/agenda/contexto-de-cita";
 import { getEnabledModuleKeys } from "@/lib/entitlements";
@@ -260,7 +260,7 @@ export async function testAiAgentMessage(
     if (agenda) {
       const r = await responderConCitas(agent, instrucciones, chatHistory, agenda);
       rawReply = r.texto;
-      orden = r.orden;
+      orden = ajustarOrden(r.orden, { historial: chatHistory, oferta, tieneCita: false });
     } else {
       rawReply = await callAiProvider(agent.provider, agent.api_key, agent.model, instrucciones, chatHistory);
     }

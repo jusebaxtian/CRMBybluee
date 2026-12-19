@@ -9,6 +9,7 @@ import { sendPushToUsers } from "@/lib/push/send";
 import {
   diaDe,
   elegirOferta,
+  estaLibre,
   horariosLibres,
   inicioPedido,
   leerConfig,
@@ -193,7 +194,7 @@ export async function ejecutarOrden(supabase: Supabase, ctx: ContextoDeCitas, or
   if (!inicio) return ofrecer(libres, orden, orden.accion === "horarios" ? undefined : "📅 Elige uno de estos horarios para dejarla lista:");
 
   const dia = diaDe(inicio);
-  if (!libres.some((h) => Date.parse(h) === Date.parse(inicio))) {
+  if (!estaLibre(config, servicio, calendario.ocupados, Date.now(), inicio)) {
     return ofrecer(libres, { dia, jornada: null }, "Ese horario no está disponible. Estos sí:");
   }
   if (orden.accion === "agendar" && citas.length >= MAX_CITAS_POR_CONTACTO) {
@@ -257,7 +258,8 @@ export async function ejecutarOrden(supabase: Supabase, ctx: ContextoDeCitas, or
     // seguidos), la otra respuesta ya se lo confirma.
     const ahora = await citasDelContacto(supabase, workspaceId, ctx.contactId);
     if (ahora.some((c) => Date.parse(c.inicio) === Date.parse(inicio))) return { mensajes: [] };
-    const restantes = libres.filter((h) => Date.parse(h) !== Date.parse(inicio));
+    const tomado = { start: inicio, end: sumarMinutos(inicio, servicio.minutos) };
+    const restantes = horariosLibres(config, servicio, [...calendario.ocupados, tomado], Date.now());
     return ofrecer(restantes, { dia, jornada: null }, "Ese horario se acaba de ocupar. Estos siguen libres:");
   }
 

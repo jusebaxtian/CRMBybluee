@@ -146,21 +146,41 @@ export function rangoDeBusqueda(c: ConfigDeAgenda, ahoraMs: number): { desde: st
   return { desde: new Date(ahoraMs).toISOString(), hasta: bogotaAIso(`${sumarDias(hoy, c.diasAdelante + 1)}T00:00`)! };
 }
 
-/** Todos los inicios libres (ISO), en orden, para un servicio. */
+const aIso = (dia: string, m: number) => bogotaAIso(`${dia}T${dos(Math.floor(m / 60))}:${dos(m % 60)}`)!;
+
+/** Si un servicio cabe en esa hora exacta: dentro del horario, con anticipacion y sin chocar con nada. */
+export function estaLibre(c: ConfigDeAgenda, servicio: Servicio, ocupados: RangoOcupado[], ahoraMs: number, inicio: string): boolean {
+  const local = isoABogotaLocal(inicio);
+  const dia = local.slice(0, 10);
+  const hoy = diaDe(new Date(ahoraMs).toISOString());
+  if (dia < hoy || dia > sumarDias(hoy, c.diasAdelante)) return false;
+  if (!c.atiendeFestivos && esFestivo(dia)) return false;
+  if (Date.parse(inicio) < ahoraMs + c.anticipacionMin * 60_000) return false;
+  const m = minutosDe(local.slice(11, 16));
+  if (m % 5 !== 0) return false;
+  if (!(c.horario[diaDeLaSemana(dia)] ?? []).some((f) => m >= minutosDe(f.desde) && m + servicio.minutos <= minutosDe(f.hasta))) return false;
+  return choquesCon(ocupados, sumarMinutos(inicio, -c.margenMin), sumarMinutos(inicio, servicio.minutos + c.margenMin)).length === 0;
+}
+
+/**
+ * Los inicios libres que se ofrecen (ISO), en orden y sin que se pisen entre
+ * ellos. Van en horas redondas: con 30 minutos y 5 de descanso salen 2:00, 2:45
+ * y 3:30, no 2:35 y 3:10. Si el cliente pide otra hora, decide `estaLibre`.
+ */
 export function horariosLibres(c: ConfigDeAgenda, servicio: Servicio, ocupados: RangoOcupado[], ahoraMs: number): string[] {
   const hoy = diaDe(new Date(ahoraMs).toISOString());
-  const minimo = ahoraMs + c.anticipacionMin * 60_000;
+  const largo = servicio.minutos + c.margenMin;
+  const paso = largo % 15 !== 0 && largo % 10 === 0 ? 10 : 15;
   const libres: string[] = [];
   for (let i = 0; i <= c.diasAdelante; i++) {
     const dia = sumarDias(hoy, i);
-    if (!c.atiendeFestivos && esFestivo(dia)) continue;
     for (const f of c.horario[diaDeLaSemana(dia)] ?? []) {
-      for (let m = minutosDe(f.desde); m + servicio.minutos <= minutosDe(f.hasta); m += servicio.minutos + c.margenMin) {
-        const inicio = bogotaAIso(`${dia}T${dos(Math.floor(m / 60))}:${dos(m % 60)}`)!;
-        if (Date.parse(inicio) < minimo) continue;
-        const desde = sumarMinutos(inicio, -c.margenMin);
-        const hasta = sumarMinutos(inicio, servicio.minutos + c.margenMin);
-        if (choquesCon(ocupados, desde, hasta).length === 0) libres.push(inicio);
+      let m = minutosDe(f.desde);
+      while (m + servicio.minutos <= minutosDe(f.hasta)) {
+        const inicio = aIso(dia, m);
+        const libre = estaLibre(c, servicio, ocupados, ahoraMs, inicio);
+        if (libre) libres.push(inicio);
+        m += libre ? Math.ceil(largo / paso) * paso : paso;
       }
     }
   }
@@ -240,7 +260,7 @@ export const FORMATO_DE_CITAS = {
       servicio: { type: "string", description: "Servicio que quiere, con el nombre exacto de la lista, o vacío." },
       nombre: { type: "string", description: "Nombre del cliente, o vacío." },
       correo: { type: "string", description: "Correo del cliente, o vacío." },
-      datos: { type: "string", description: "Otros datos que dio para la cita, o vacío." },
+      datos: { type: "string", description: "Otros datos que dio para la cita, o vacío. Copia completos todos los que dio el cliente, incluidos los números (cédula, edad, etc.)" },
       mensaje: { type: "string", description: "El mensaje de WhatsApp para el cliente." },
     },
     required: ["analisis", "accion", "dia", "hora", "jornada", "opcion", "servicio", "nombre", "correo", "datos", "mensaje"],
@@ -320,8 +340,60 @@ export function inicioPedido(orden: OrdenDeCita, oferta: string[]): string | nul
     // Solo dijo la hora: sirve si en la oferta hay una unica opcion a esa hora.
     const iguales = oferta.filter((h) => isoABogotaLocal(h).slice(11) === orden.hora);
     if (iguales.length === 1) return iguales[0];
+    // O si todo lo ofrecido era del mismo dia ("¿el martes?" ... "a las 4").
+    const dias = [...new Set(oferta.map(diaDe))];
+    if (iguales.length === 0 && dias.length === 1) return bogotaAIso(`${dias[0]}T${orden.hora}`);
   }
   return null;
+}
+
+const ORDINALES: [RegExp, number][] = [
+  [/primer[oa]?/, 1],
+  [/segund[oa]/, 2],
+  [/tercer[oa]?/, 3],
+  [/cuart[oa]/, 4],
+  [/quint[oa]/, 5],
+  [/ultim[oa]/, -1],
+];
+const DICE_HORA = /\b(?:a|para|tipo|de)\s+las?\s+(?:\d|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)|\b\d{1,2}\s*(?::\d{2}|[ap]\.?\s?m\b)/;
+
+/** "el segundo", "la opcion 3", "el ultimo": que posicion de la lista eligio, o null. */
+export function posicionElegida(mensaje: string, total: number): number | null {
+  const t = sinTildes(mensaje);
+  if (t.length > 60 || DICE_HORA.test(t)) return null;
+  const numero = /\b(?:opcion|numero)\s+(\d{1,2})\b/.exec(t);
+  let n = numero ? Number(numero[1]) : null;
+  if (n === null) {
+    const dicho = ORDINALES.filter(([r]) =>
+      new RegExp(`(?:^|\\b(?:el|la|al|opcion|ese|quiero|mejor)\\s+)(?:${r.source})(?!\\s+(?:vez|cita|consulta|apellido|nombre))\\b`).test(t)
+    );
+    if (dicho.length !== 1) return null;
+    n = dicho[0][1] === -1 ? total : dicho[0][1];
+  }
+  return n >= 1 && n <= total ? n : null;
+}
+
+const MOSTRO_HORARIOS = "[Sistema: se le mostraron los horarios disponibles]";
+
+/**
+ * Corrige lo que la IA no puede saber. No ve los horarios ofrecidos, asi que con
+ * "el segundo" a veces inventa una hora: la posicion la resuelve el servidor. Y
+ * si quiere agendar sin que el cliente haya elegido horario, se le muestran.
+ */
+export function ajustarOrden(
+  orden: OrdenDeCita | null,
+  d: { historial: { role: string; content: string }[]; oferta: string[]; tieneCita: boolean }
+): OrdenDeCita | null {
+  if (!orden || (orden.accion !== "agendar" && orden.accion !== "cambiar")) return orden;
+  let nueva = orden;
+  const desde = d.historial.findLastIndex((t) => t.role === "assistant" && t.content.includes(MOSTRO_HORARIOS));
+  if (desde >= 0 && d.oferta.length > 0) {
+    const dichos = d.historial.slice(desde + 1).filter((t) => t.role === "user").map((t) => t.content);
+    const posicion = dichos.map((t) => posicionElegida(t, d.oferta.length)).findLast((n) => n !== null);
+    if (posicion && !dichos.some((t) => DICE_HORA.test(sinTildes(t)))) nueva = { ...nueva, opcion: posicion, dia: null, hora: null };
+  }
+  if (nueva.accion === "agendar" && !d.tieneCita && !inicioPedido(nueva, d.oferta)) nueva = { ...nueva, accion: "horarios" };
+  return nueva;
 }
 
 const AFIRMA_CITA =
@@ -365,13 +437,13 @@ export function seccionDeCitas(c: ConfigDeAgenda, ahoraMs: number, tieneCita: bo
     return `${DIAS[diaDeLaSemana(dia)]} ${num} ${MESES_CORTOS[mes - 1]} = ${dia}${i === 0 ? " (hoy)" : i === 1 ? " (mañana)" : ""}`;
   }).join("\n");
   const varios = c.servicios.length > 1;
-  const pedir = ["nombre completo", varios ? "servicio" : "", c.datos, c.pedirCorreo ? "correo (para la invitación)" : ""].filter(Boolean).join("; ");
+  const pedir = ["nombre completo", varios ? "servicio" : "", datosParaPedir(c.datos), c.pedirCorreo ? "correo (para la invitación)" : ""].filter(Boolean).join("; ");
 
   return `AGENDAR CITAS — ESTA ES TU ESPECIALIDAD Y TU META:
 Lleva la conversación, de forma natural y sin presionar, a que el cliente quede con una cita. Resuelve primero su duda y en esa misma respuesta invítalo a agendar.
 Los horarios y la reserva los maneja el sistema. Tú decides en cada respuesta una "accion" y el sistema la ejecuta al instante:
 - "horarios": mostrarle los horarios libres. Úsala cuando quiera cita, pregunte disponibilidad o acepte agendar y todavía no haya elegido un horario. Si pidió un día llena "dia"; si pidió mañana o tarde llena "jornada".
-- "agendar": reservar. Úsala apenas tengas el horario que eligió ("dia" y "hora", o "opcion" si lo eligió por posición) y sus datos: ${pedir}.
+- "agendar": reservar. Úsala apenas el cliente elija horario ("dia" y "hora", o "opcion" si lo eligió por posición). Para reservar se necesita: ${pedir}.
 - "cambiar": mover su cita a otra hora. Si no ha dicho la nueva hora, deja "dia" y "hora" vacíos y el sistema le muestra opciones.
 - "cancelar": cancelar su cita, solo si lo pide con claridad.
 - "consultar": decirle cuándo es su cita.
@@ -380,7 +452,7 @@ Los horarios y la reserva los maneja el sistema. Tú decides en cada respuesta u
 
 Pasos:
 1. Si quiere cita y no ha elegido horario: "horarios". Si ya dijo un día y una hora exactos, eso es elegir horario: pasa al paso 2.
-2. Si ya eligió horario y falta algún dato: "ninguna" y pídele en un solo mensaje todo lo que falte. No vuelvas a pedir lo que ya dijo en el chat ni pidas datos que no estén en esa lista.
+2. Si ya eligió horario y no sabes su nombre: "agendar" de una vez con lo que tengas; el sistema revisa que esté libre y le pide los datos. Si ya sabes su nombre y falta otro dato: "ninguna" y pídele en un solo mensaje lo que falte. No vuelvas a pedir lo que ya dijo en el chat ni pidas datos que no estén en esa lista.
 3. Si ya tienes horario y datos: "agendar" de una vez, repitiendo el día y la hora que eligió aunque los haya dicho varios mensajes atrás.
 
 Reglas del "mensaje":
@@ -413,7 +485,7 @@ export function notaParaLaIa(m: { direction?: string; origen?: string | null; bo
   const cuerpo = m.body ?? "";
   if (m.origen === ORIGEN_AGENDA) {
     if (cuerpo.startsWith(PIDE_DATOS)) return "[Sistema: el horario que eligió está libre; se le pidieron sus datos para reservarlo]";
-    return ES_OFERTA.test(cuerpo) ? "[Sistema: se le mostraron los horarios disponibles]" : "[Sistema: se le envió la información de su cita]";
+    return ES_OFERTA.test(cuerpo) ? MOSTRO_HORARIOS : "[Sistema: se le envió la información de su cita]";
   }
   if (/te confirm(o|amos) (nuestra|tu) cita|meet\.google\.com\/[a-z]{3}-/i.test(cuerpo)) return "[Sistema: se le envió la información de su cita]";
   return null;
@@ -450,9 +522,23 @@ export function textoDeFilaElegida(id: string | null | undefined): string | null
 }
 
 const PIDE_DATOS = "¡Ese horario está libre! ";
+/**
+ * Los datos extra como se le dicen al cliente. El dueno suele escribirlos como
+ * una orden ("Pregunta cedula, nombre y motivo") y el nombre ya se pide siempre.
+ */
+export function datosParaPedir(datos: string): string {
+  return datos
+    .trim()
+    .replace(/^(?:(?:pregunta|pide|p[ií]de|solicita|pregunte|pida|solicite|preguntar|pedir|solicitar)(?:le|les)?)\s*:?\s+(?:(?:por|el|la|los|las|su|sus)\s+)*/i, "")
+    .split(/\s*,\s*|\s+y\s+(?=(?:el |la |su )?(?:nombre|c[eé]dula|motivo|correo|edad|tel[eé]fono)\b)/i)
+    .map((d) => d.trim().replace(/[.;]+$/, ""))
+    .filter((d) => d && !/^(?:el |su )?nombre(?:s)?(?: completo| y apellidos?)?$/i.test(d))
+    .join(", ");
+}
+
 /** Eligio un horario libre, pero aun no ha dicho su nombre. */
 export function textoParaPedirDatos(c: ConfigDeAgenda): string {
-  const extras = [c.datos, c.pedirCorreo ? "tu correo" : ""].filter(Boolean).join(" y ");
+  const extras = [datosParaPedir(c.datos), c.pedirCorreo ? "tu correo" : ""].filter(Boolean).join(" y ");
   return `${PIDE_DATOS}Para dejártelo reservado, escríbeme tu nombre completo${extras ? ` y estos datos: ${extras}` : ""}. 😊`;
 }
 

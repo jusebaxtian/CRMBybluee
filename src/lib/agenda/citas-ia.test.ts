@@ -5,6 +5,11 @@ import {
   afirmacionSinOrden,
   elegirOferta,
   errorDeConfig,
+  ajustarOrden,
+  diaDe,
+  estaLibre,
+  posicionElegida,
+  datosParaPedir,
   formatoDeCitas,
   textoConHorarios,
   horariosLibres,
@@ -65,10 +70,10 @@ describe("horarios libres", () => {
     expect(sin).not.toContain(b("2026-12-21T09:00"));
     expect(sin).toContain(b("2026-12-21T08:30"));
     expect(sin).toContain(b("2026-12-21T09:30"));
-    // Con 10 minutos de descanso: 8:00, 8:40 (termina 9:10, choca), 9:20 (choca), 10:00.
+    // Con 10 minutos de descanso: 8:00; luego todo choca hasta las 9:40 (9:30 mas el descanso).
     const con = libres(config({ margenMin: 10 }), ocupado).filter((x) => x >= b("2026-12-21T00:00") && x < b("2026-12-21T12:00"));
     expect(con[0]).toBe(b("2026-12-21T08:00"));
-    expect(con[1]).toBe(b("2026-12-21T10:00"));
+    expect(con[1]).toBe(b("2026-12-21T09:40"));
   });
 
   it("la cita completa tiene que caber en el horario", () => {
@@ -165,6 +170,59 @@ describe("la IA no puede confirmar ni inventar horas", () => {
     expect(textoConHorarios("¡Claro! Elige el que te quede mejor:\n\n- Lunes:\n  - 8:00 a.m.\n  - 2:00 p.m.")).toBe("¡Claro! Elige el que te quede mejor:");
     expect(textoConHorarios("Tenemos libre a las 3:00 p. m.")).toBe("");
     expect(textoConHorarios("La limpieza cuesta $120.000. Déjame mostrarte los horarios")).toBe("La limpieza cuesta $120.000. Déjame mostrarte los horarios");
+  });
+  it("los datos escritos como una orden se le piden bien al cliente", () => {
+    expect(datosParaPedir("Pregunta cedula, nombre y motivo de consulta")).toBe("cedula, motivo de consulta");
+    expect(datosParaPedir("Pídele la cédula")).toBe("Pídele la cédula".replace("Pídele la ", ""));
+    expect(datosParaPedir("motivo de la consulta")).toBe("motivo de la consulta");
+    expect(datosParaPedir("nombre completo")).toBe("");
+    expect(datosParaPedir("cédula, motivo de la consulta y si es paciente nuevo")).toBe("cédula, motivo de la consulta y si es paciente nuevo");
+    expect(datosParaPedir("nombre de la mascota y edad")).toBe("nombre de la mascota, edad");
+  });
+  it("con descanso de 5 minutos ofrece horas redondas y acepta la que pida el cliente si está libre", () => {
+    const c = { ...CONFIG_INICIAL, margenMin: 5, anticipacionMin: 0 };
+    const s = { nombre: "Valoración", minutos: 30 };
+    const a = (h: string) => `2026-12-22T${h}:00-05:00`;
+    const ahora = Date.parse("2026-12-21T12:00:00Z");
+    const horas = horariosLibres(c, s, [], ahora).filter((h) => diaDe(h) === "2026-12-22").map((h) => new Date(h).getTime());
+    expect(horas.slice(-5)).toEqual(["14:00", "14:45", "15:30", "16:15", "17:00"].map((h) => Date.parse(a(h))));
+    expect(estaLibre(c, s, [], ahora, a("15:00"))).toBe(true);
+    const ocupado = [{ start: a("15:00"), end: a("15:30") }];
+    for (const h of ["14:30", "15:00", "15:15", "15:30"]) expect(estaLibre(c, s, ocupado, ahora, a(h)), h).toBe(false);
+    for (const h of ["14:25", "15:35"]) expect(estaLibre(c, s, ocupado, ahora, a(h)), h).toBe(true);
+    // Fuera del horario, al mediodia, domingo, festivo, pasado y mas alla del limite.
+    for (const h of ["07:30", "11:45", "12:30", "17:45", "20:00"]) expect(estaLibre(c, s, [], ahora, a(h)), h).toBe(false);
+    for (const d of ["2026-12-20", "2026-12-25", "2026-12-27", "2027-03-01"]) expect(estaLibre(c, s, [], ahora, `${d}T15:00:00-05:00`), d).toBe(false);
+  });
+  it("lo que ofrece siempre está libre y no se pisa", () => {
+    for (const minutos of [15, 20, 30, 45, 50, 60, 90])
+      for (const margenMin of [0, 5, 10, 15, 30]) {
+        const c = { ...CONFIG_INICIAL, margenMin };
+        const s = { nombre: "x", minutos };
+        const ahora = Date.parse("2026-12-21T12:00:00Z");
+        const ocupados = [{ start: "2026-12-22T14:10:00Z", end: "2026-12-22T15:05:00Z" }];
+        const l = horariosLibres(c, s, ocupados, ahora);
+        expect(l.length).toBeGreaterThan(0);
+        for (const h of l) expect(estaLibre(c, s, ocupados, ahora, h)).toBe(true);
+        for (let i = 1; i < l.length; i++) expect(Date.parse(l[i]) - Date.parse(l[i - 1])).toBeGreaterThanOrEqual((minutos + margenMin) * 60_000);
+      }
+  });
+  it("entiende la posición en la lista aunque la IA invente la hora", () => {
+    for (const [t, n] of [["el segundo", 2], ["La primera por favor", 1], ["opción 3", 3], ["el último", 5], ["segundo", 2]] as const) expect(posicionElegida(t, 5), t).toBe(n);
+    for (const t of ["dame un segundo", "es la primera vez que voy", "el martes a las 3", "Carlos Ruiz 71234567", "el cuarto a las 4", "opción 9", "mi segundo apellido es Ruiz"]) expect(posicionElegida(t, 5), t).toBeNull();
+    const oferta = ["2026-12-21T19:00:00.000Z", "2026-12-21T19:45:00.000Z"];
+    const historial = [
+      { role: "assistant", content: notaParaLaIa({ direction: "out", origen: "agenda", body: "📅 Estos" })! },
+      { role: "user", content: "el segundo" },
+      { role: "user", content: "Carlos Ruiz 71234567" },
+    ];
+    const pedida = deLaIa("agendar|dia=2026-12-21|hora=15:00|nombre=Carlos Ruiz").orden;
+    expect(inicioPedido(ajustarOrden(pedida, { historial, oferta, tieneCita: false })!, oferta)).toBe(oferta[1]);
+    const conHora = [...historial, { role: "user", content: "mejor a las 3" }];
+    expect(ajustarOrden(pedida, { historial: conHora, oferta, tieneCita: false })).toEqual(pedida);
+    expect(inicioPedido(deLaIa("agendar|hora=16:00").orden!, oferta)).toBe(new Date("2026-12-21T16:00:00-05:00").toISOString());
+    expect(ajustarOrden(deLaIa("agendar|servicio=x").orden, { historial: [], oferta: [], tieneCita: false })?.accion).toBe("horarios");
+    expect(ajustarOrden(deLaIa("agendar|servicio=x").orden, { historial: [], oferta: [], tieneCita: true })?.accion).toBe("agendar");
   });
   it("sin correo configurado, el formulario no lo tiene", () => {
     expect(formatoDeCitas({ pedirCorreo: false }).esquema.required).not.toContain("correo");
