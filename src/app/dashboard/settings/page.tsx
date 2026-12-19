@@ -161,6 +161,7 @@ export default async function SettingsPage() {
             "whatsapp_account_id, provider, model, agent_name, persona, is_active, followup_enabled, followup_steps, followup_template_id, lee_imagenes, etiqueta_comprobante_id, agenda_activa, agenda_config"
           )
           .eq("workspace_id", workspaceId)
+          .order("created_at")
       : { data: [] };
 
     const { data: aiAgentMedia } = workspaceId

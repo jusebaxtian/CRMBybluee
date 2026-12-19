@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Bot, Plus } from "lucide-react";
 import { AiAgentPanel } from "@/components/ai-agent/ai-agent-panel";
 import type { CalendarioDelEspacio } from "@/components/ai-agent/agenda-del-agente";
@@ -64,11 +65,23 @@ export function AgentesPorLinea({
   templates?: TemplateOption[];
   etiquetas?: { id: string; name: string }[];
 }) {
+  // La linea abierta va en la direccion (?linea=): al recargar se vuelve a la
+  // misma, y no a otra cuyo agente tiene una configuracion distinta.
+  const enUrl = useSearchParams().get("linea");
   const [seleccion, setSeleccion] = useState<string | null>(() => {
+    if (enUrl === "otras") return null;
+    if (enUrl && lineas.some((l) => l.id === enUrl)) return enUrl;
     // Empieza en el agente general si existe; si no, en el primero que haya.
     if (agentes.some((a) => !a.whatsapp_account_id)) return null;
     return agentes[0]?.whatsapp_account_id ?? null;
   });
+  const abrirLinea = (id: string | null) => {
+    setSeleccion(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", "ai");
+    url.searchParams.set("linea", id ?? "otras");
+    window.history.replaceState(null, "", url);
+  };
 
   const agenteDe = (lineaId: string | null) =>
     agentes.find((a) => (a.whatsapp_account_id ?? null) === lineaId) ?? null;
@@ -116,7 +129,7 @@ export function AgentesPorLinea({
               <button
                 key={p.id ?? "general"}
                 type="button"
-                onClick={() => setSeleccion(p.id)}
+                onClick={() => abrirLinea(p.id)}
                 className={`flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px] transition-colors ${
                   activa ? "border-primary bg-primary/10 font-semibold text-foreground" : "border-border text-muted hover:text-foreground"
                 }`}

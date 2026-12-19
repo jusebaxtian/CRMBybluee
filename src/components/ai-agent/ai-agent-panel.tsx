@@ -2,7 +2,7 @@
 
 import { MODELO_POR_DEFECTO } from "@/lib/ai/llave";
 import { modelosParaElegir } from "@/lib/ai/modelos";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { VistaPreviaPlantilla, type PlantillaParaVista } from "@/components/templates/vista-previa-plantilla";
 import { Bot, Sparkles } from "lucide-react";
 import { saveAiAgent, toggleAiAgentActive } from "@/app/actions/ai-agent";
@@ -10,6 +10,7 @@ import { AiAgentMediaLibrary } from "@/components/ai-agent/ai-agent-media-librar
 import { AiAgentTestChat } from "@/components/ai-agent/ai-agent-test-chat";
 import { AgendaDelAgente, type CalendarioDelEspacio } from "@/components/ai-agent/agenda-del-agente";
 import { Button } from "@/components/ui/button";
+import { enviarSinReiniciar } from "@/lib/ui/enviar-sin-reiniciar";
 
 type FollowupStep = { delay_minutes: number; focus: string };
 
@@ -91,7 +92,13 @@ export function AiAgentPanel({
   /** El espacio ya tiene una llave guardada: este agente la reutiliza. */
   hayLlaveEnElEspacio?: boolean;
 }) {
-  const [state, action, pending] = useActionState(saveAiAgent, undefined);
+  const campoLlave = useRef<HTMLInputElement>(null);
+  const [state, action, pending] = useActionState(async (previo: unknown, datos: FormData) => {
+    const r = await saveAiAgent(previo, datos);
+    // La llave ya guardada no se queda escrita en la pantalla.
+    if (r && "success" in r && campoLlave.current) campoLlave.current.value = "";
+    return r;
+  }, undefined);
   const [provider, setProvider] = useState<"openai" | "anthropic">(agent?.provider ?? "openai");
   const [active, setActive] = useState(agent?.is_active ?? false);
   const [plantillaDeSeguimiento, setPlantillaDeSeguimiento] = useState(agent?.followup_template_id ?? "");
@@ -170,7 +177,7 @@ export function AiAgentPanel({
       {agent && <AiAgentTestChat whatsappAccountId={whatsappAccountId} />}
 
       <div className="rounded-xl border border-border p-5">
-      <form id="ai-agent-config-form" action={action} className="flex flex-col gap-4">
+      <form id="ai-agent-config-form" onSubmit={enviarSinReiniciar(action)} className="flex flex-col gap-4">
         {/* Linea que atiende este agente (migracion 0118). */}
         <input type="hidden" name="whatsappAccountId" value={whatsappAccountId ?? ""} />
         <div className="flex items-center gap-2">
@@ -196,6 +203,7 @@ export function AiAgentPanel({
         <div>
           <label className="mb-1 block text-xs font-medium text-muted">API key (la misma para todos tus agentes)</label>
           <input
+            ref={campoLlave}
             name="apiKey"
             type="password"
             required={(!agent && !hayLlaveEnElEspacio) || (!!agent && provider !== agent.provider)}
