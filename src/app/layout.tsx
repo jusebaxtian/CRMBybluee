@@ -16,7 +16,9 @@ const geistSans = Geist({
 // Fuentes del rediseño (dashboard y menu lateral). Se exponen como variables
 // CSS y solo se aplican donde se usan font-dash-display / font-dash-ui: el
 // resto del panel sigue en Geist.
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-space-grotesk" });
+// Sin "weight" a proposito: al pedir solo 600 y 700, Google devuelve un enlace
+// con "&" que Turbopack no sabe leer y la compilacion falla (18 dic 2026).
+const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk" });
 const manrope = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-manrope" });
 
 const geistMono = Geist_Mono({
