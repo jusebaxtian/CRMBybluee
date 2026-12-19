@@ -1,7 +1,7 @@
-// Pagina "Sin conexion": se guarda al instalar y se sirve cuando una
-// navegacion falla por falta de red (reemplaza el "This page couldn't load"
-// del navegador / la PWA). Subir la version limpia la cache vieja.
-const CACHE_OFFLINE = "bybluee-offline-v1";
+// Pagina de espera: se guarda al instalar y se sirve cuando una navegacion falla
+// VARIAS veces seguidas (reemplaza el "This page couldn't load" del navegador /
+// la PWA). Subir la version limpia la cache vieja.
+const CACHE_OFFLINE = "bybluee-offline-v2";
 const PAGINA_OFFLINE = "/sin-conexion.html";
 const PRECACHE = [PAGINA_OFFLINE, "/logo.png", "/manifest.json"];
 // Ultimo numero REAL de chats sin leer que dijo el servidor (ver mostrarAviso).
@@ -11,7 +11,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_OFFLINE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) => cache.addAll(PRECACHE.map((u) => new Request(u, { cache: "reload" }))))
       .catch(() => {})
       .then(() => self.skipWaiting())
   );
@@ -26,19 +26,35 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Al volver a la app, el celular tarda uno o dos segundos en recuperar la red. Con
+// un solo intento salia "Sin conexion" con la plataforma funcionando (18 dic 2026).
+const ESPERAS_MS = [250, 500, 1000, 2000];
+const SERVIDOR_REINICIANDO = [502, 503, 504];
+
+async function navegar(request) {
+  // Las rutas /api/ (volver de Google, descargas) se piden una sola vez.
+  const esperas = new URL(request.url).pathname.startsWith("/api/") ? [] : ESPERAS_MS;
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(request);
+      if (!SERVIDOR_REINICIANDO.includes(r.status)) return r;
+    } catch {
+      // Sin red todavia: se intenta otra vez.
+    }
+    if (i >= esperas.length) break;
+    await new Promise((listo) => setTimeout(listo, esperas[i]));
+  }
+  const cache = await caches.open(CACHE_OFFLINE);
+  const espera = await cache.match(PAGINA_OFFLINE);
+  return espera || new Response("Sin conexión", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   // Solo navegaciones (abrir/recargar una pagina). Datos, imagenes y
   // realtime siguen yendo directo a la red sin tocar la cache.
   if (request.mode !== "navigate" || request.method !== "GET") return;
-
-  event.respondWith(
-    fetch(request).catch(async () => {
-      const cache = await caches.open(CACHE_OFFLINE);
-      const offline = await cache.match(PAGINA_OFFLINE);
-      return offline || new Response("Sin conexión", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-    })
-  );
+  event.respondWith(navegar(request));
 });
 
 // ---------------------------------------------------------------------------

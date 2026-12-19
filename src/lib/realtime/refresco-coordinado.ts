@@ -12,6 +12,8 @@
  * en curso, se guarda UNA repeticion para cuando termine.
  */
 
+import { esperarServidor } from "@/lib/realtime/esperar-servidor";
+
 type Runner = () => void;
 
 /** Si un refresco no avisa que termino en este tiempo, se da por terminado. */
@@ -23,6 +25,19 @@ let vence = 0;
 let enCurso = false;
 let otraVez = false;
 let vigilante: ReturnType<typeof setTimeout> | null = null;
+
+// La app se fue al fondo, volvio o perdio la red: antes del proximo refresco se
+// confirma que el servidor contesta (ver esperar-servidor.ts).
+let redDudosa = false;
+let confirmando = false;
+if (typeof document !== "undefined") {
+  const dudar = () => {
+    redDudosa = true;
+  };
+  document.addEventListener("visibilitychange", dudar);
+  window.addEventListener("offline", dudar);
+  window.addEventListener("online", dudar);
+}
 
 export function registrarRunner(r: Runner): () => void {
   runners.add(r);
@@ -53,12 +68,27 @@ function ejecutar() {
   }
   const runner = runners.values().next().value;
   if (!runner) return;
+  // Al confirmar se pide el refresco, asi que los que lleguen mientras tanto sobran.
+  if (confirmando) return;
+  if (redDudosa) {
+    void confirmarRed();
+    return;
+  }
   enCurso = true;
   // Red de seguridad: si nadie avisa que el refresco termino (el componente
   // se desmonto, la transicion se quedo colgada), se libera igual.
   if (vigilante) clearTimeout(vigilante);
   vigilante = setTimeout(liberar, LIMITE_REFRESCO_MS);
   runner();
+}
+
+async function confirmarRed() {
+  confirmando = true;
+  redDudosa = false;
+  const hayRed = await esperarServidor(() => runners.size > 0);
+  confirmando = false;
+  if (hayRed) solicitarRefresco(0);
+  else redDudosa = true;
 }
 
 /** Lo llama el runner cuando su transicion termina. */
