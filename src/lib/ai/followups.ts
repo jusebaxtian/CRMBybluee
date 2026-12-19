@@ -23,6 +23,7 @@ import type { VariableDePlantilla } from "@/lib/contactos/variables";
 import { resolveSendAccount } from "@/lib/whatsapp/account";
 import { isWindowOpen } from "@/lib/whatsapp/message-window";
 import { recordOutboundMessage } from "@/lib/messaging/record";
+import { notaParaLaIa } from "@/lib/agenda/citas-ia";
 
 const HISTORY_LIMIT = 20;
 // WhatsApp's customer-service window: free text is only allowed within 24h
@@ -184,12 +185,23 @@ export async function processWorkspaceFollowups(
     template = data;
   }
 
+  // Quien ya tiene una cita agendada por la IA no necesita que lo persigan.
+  const { data: conCita } = await supabase
+    .from("agenda_eventos")
+    .select("contact_id")
+    .eq("workspace_id", agent.workspace_id)
+    .eq("origen", "ia")
+    .eq("estado", "confirmado")
+    .gt("inicio", new Date().toISOString());
+  const contactosConCita = new Set((conCita ?? []).map((c) => c.contact_id as string));
+
   let procesadas = 0;
   let revisadas = 0;
   for (const conversation of due) {
     // Las excluidas (etiqueta de "no seguimiento", bloqueados...) no gastan lote, pero
     // cada una cuesta consultas: se pone un tope a las que se revisan por vuelta.
     if (procesadas >= LOTE_POR_VUELTA || revisadas >= REVISION_MAXIMA_POR_VUELTA) break;
+    if (contactosConCita.has(conversation.contact_id)) continue;
     revisadas++;
     if (await isContactExcludedFromAutomations(supabase, conversation.contact_id)) continue;
 
@@ -283,12 +295,16 @@ async function sendFollowup(
   if (withinWindow) {
     const { data: pastMessages } = await supabase
       .from("messages")
-      .select("direction, body, message_type, exclude_from_followups")
+      .select("direction, body, message_type, exclude_from_followups, origen")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .limit(HISTORY_LIMIT);
 
-    const ordenados = (pastMessages ?? []).reverse().filter((m) => m.body && m.message_type !== "document");
+    // El contenido de los mensajes de citas no se le manda a la IA: solo una nota.
+    const ordenados = (pastMessages ?? [])
+      .reverse()
+      .filter((m) => m.body && m.message_type !== "document")
+      .map((m) => ({ ...m, body: notaParaLaIa(m) ?? (m.body as string) }));
     const history: ChatTurn[] = ordenados.map((m) => ({
       role: m.direction === "in" ? "user" : "assistant",
       content: m.body as string,

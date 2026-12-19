@@ -19,6 +19,7 @@ import { MODULO_API } from "@/lib/api-publica/permisos";
 import { LIMITE_POR_DEFECTO } from "@/lib/api-publica/autenticar";
 import { cargarPanelApi } from "@/lib/api-publica/panel";
 import { WhatsAppApiPanel } from "@/components/whatsapp/whatsapp-api-panel";
+import { duenoDelEspacio } from "@/lib/agenda/calendario-del-equipo";
 import { AgentesPorLinea, type AgenteFila } from "@/components/ai-agent/agentes-por-linea";
 import { CtwaDatasetForm, type CompraEnviada } from "@/components/whatsapp/ctwa-dataset-form";
 import { limiteDeNumeros } from "@/lib/whatsapp/limite-numeros";
@@ -157,7 +158,7 @@ export default async function SettingsPage() {
       ? await supabase
           .from("ai_agents")
           .select(
-            "whatsapp_account_id, provider, model, agent_name, persona, is_active, followup_enabled, followup_steps, followup_template_id, lee_imagenes, etiqueta_comprobante_id"
+            "whatsapp_account_id, provider, model, agent_name, persona, is_active, followup_enabled, followup_steps, followup_template_id, lee_imagenes, etiqueta_comprobante_id, agenda_activa, agenda_config"
           )
           .eq("workspace_id", workspaceId)
       : { data: [] };
@@ -185,8 +186,16 @@ export default async function SettingsPage() {
       ? await supabase.from("tags").select("id, name").eq("workspace_id", workspaceId).order("name")
       : { data: [] };
 
+    // Las citas que agenda la IA caen en el calendario del dueno del espacio.
+    const googleDelDueno = workspaceId ? await conexionGoogleDe(await duenoDelEspacio(workspaceId)) : null;
+
     aiAgentSection = (
       <AgentesPorLinea
+        calendario={{
+          moduloIncluido: enabledModules.includes("google_calendar"),
+          conectado: googleDelDueno?.estado === "conectado",
+          cuenta: googleDelDueno?.cuenta_email ?? null,
+        }}
         etiquetas={etiquetasDelEspacio ?? []}
         agentes={(aiAgents ?? []) as AgenteFila[]}
         lineas={(accounts ?? []).filter((a) => a.status !== "frozen")}

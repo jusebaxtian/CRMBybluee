@@ -53,6 +53,8 @@ export type WhatsAppWebhookPayload = {
           interactive?: {
             type: string;
             button_reply?: { id: string; title: string };
+            // Fila elegida de una lista (los horarios de cita del agente de IA).
+            list_reply?: { id: string; title: string };
           };
           // Present when the customer replied by swiping/quoting a specific
           // earlier message instead of sending a plain message.

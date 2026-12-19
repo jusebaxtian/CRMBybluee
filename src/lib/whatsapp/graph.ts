@@ -327,6 +327,40 @@ export async function sendInteractiveButtonsMessage(
   });
 }
 
+/**
+ * Lista desplegable ("Elegir horario") en un mensaje de sesion: hasta 10 filas, con
+ * titulo de maximo 24 caracteres. Al tocar una, el webhook trae `list_reply` con su id.
+ */
+export async function sendInteractiveListMessage(
+  phoneNumberId: string,
+  accessToken: string,
+  to: string,
+  bodyText: string,
+  boton: string,
+  filas: { id: string; title: string }[]
+): Promise<{ messages: { id: string }[] }> {
+  return graphFetch(`/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      ...destinatario(to),
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text: bodyText },
+        action: {
+          button: boton.slice(0, 20),
+          sections: [{ rows: filas.slice(0, 10).map((f) => ({ id: f.id, title: f.title.slice(0, 24) })) }],
+        },
+      },
+    }),
+  });
+}
+
 // A single "visit website" button on a plain session message — Meta's
 // "cta_url" interactive type. Can't be mixed with reply buttons in the same
 // message (WhatsApp only allows one or the other), so this is a distinct

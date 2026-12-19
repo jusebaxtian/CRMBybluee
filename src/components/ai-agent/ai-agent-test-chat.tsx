@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { FlaskConical, Paperclip, User, Bot, RotateCcw } from "lucide-react";
 import { testAiAgentMessage } from "@/app/actions/ai-agent";
+import { ORIGEN_AGENDA, notaParaLaIa } from "@/lib/agenda/citas-ia";
 
 type Turn = {
   role: "user" | "assistant";
   content: string;
   handoff?: boolean;
   media?: { key: string; label: string }[];
+  /** Mensaje de citas que escribe el sistema: la IA recibe solo una nota. */
+  cita?: boolean;
 };
 
 export function AiAgentTestChat({ whatsappAccountId = null }: { whatsappAccountId?: string | null }) {
@@ -17,6 +20,7 @@ export function AiAgentTestChat({ whatsappAccountId = null }: { whatsappAccountI
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [oferta, setOferta] = useState<string[]>([]);
 
   async function handleSend() {
     const message = input.trim();
@@ -28,8 +32,11 @@ export function AiAgentTestChat({ whatsappAccountId = null }: { whatsappAccountI
     setTurns(nextTurns);
     setPending(true);
 
-    const history = turns.map((t) => ({ role: t.role, content: t.content }));
-    const result = await testAiAgentMessage(history, message, whatsappAccountId);
+    const history = turns.map((t) => ({
+      role: t.role,
+      content: t.cita ? (notaParaLaIa({ direction: "out", origen: ORIGEN_AGENDA, body: t.content }) ?? "") : t.content,
+    }));
+    const result = await testAiAgentMessage(history, message, whatsappAccountId, oferta);
 
     if ("error" in result) {
       setError(result.error ?? "Error desconocido.");
@@ -37,15 +44,22 @@ export function AiAgentTestChat({ whatsappAccountId = null }: { whatsappAccountI
       return;
     }
 
-    setTurns([
-      ...nextTurns,
-      { role: "assistant", content: result.reply, handoff: result.handoff, media: result.media },
-    ]);
+    const ofrecidos = result.citas.find((c) => c.opciones?.length)?.opciones;
+    if (ofrecidos) setOferta(ofrecidos);
+    const respuesta: Turn[] = [
+      ...(result.reply || result.media.length > 0 || result.citas.length === 0
+        ? [{ role: "assistant" as const, content: result.reply, media: result.media }]
+        : []),
+      ...result.citas.map((c) => ({ role: "assistant" as const, content: c.texto, cita: true })),
+    ];
+    respuesta[respuesta.length - 1].handoff = result.handoff;
+    setTurns([...nextTurns, ...respuesta]);
     setPending(false);
   }
 
   function handleReset() {
     setTurns([]);
+    setOferta([]);
     setError(null);
   }
 
@@ -67,7 +81,8 @@ export function AiAgentTestChat({ whatsappAccountId = null }: { whatsappAccountI
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-3">
           <p className="text-xs text-muted">
             Escribe como si fueras un cliente. Esto usa tu configuración guardada, pero no envía
-            nada por WhatsApp ni queda registrado en ninguna conversación real.
+            nada por WhatsApp ni queda registrado en ninguna conversación real. Si agenda citas, verás tus horarios
+            libres de verdad, pero la cita no se crea.
           </p>
 
           <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">

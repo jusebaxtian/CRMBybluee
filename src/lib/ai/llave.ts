@@ -44,8 +44,11 @@ export function mensajeDeErrorDeProveedor(proveedor: Proveedor, err: unknown, mo
   if (proveedor === "anthropic") {
     if (status === 401) return "Anthropic rechazó la API key: es inválida, está incompleta o fue revocada. Crea una nueva en console.anthropic.com → API keys y pégala completa, sin espacios.";
     if (status === 403) return "Anthropic no permite usar esta API key (revisa que tenga acceso y saldo en console.anthropic.com).";
-    if (status === 404) return `Anthropic no reconoce el modelo «${modelo}». Déjalo vacío para usar el recomendado (${MODELO_POR_DEFECTO.anthropic}).`;
+    if (status === 404) return `Anthropic no reconoce el modelo «${modelo}». Elige otro de la lista (recomendado: ${MODELO_POR_DEFECTO.anthropic}).`;
     if (status === 429) return "Anthropic respondió que la cuenta superó su límite o no tiene saldo. Revisa console.anthropic.com → Billing.";
+  }
+  if (proveedor === "openai" && (status === 404 || (status === 403 && /model/i.test(crudo)))) {
+    return `Tu cuenta de OpenAI no tiene acceso al modelo «${modelo}». Elige otro de la lista (recomendado: ${MODELO_POR_DEFECTO.openai}).`;
   }
   return crudo;
 }

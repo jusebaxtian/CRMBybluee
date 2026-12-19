@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Bot, Plus } from "lucide-react";
 import { AiAgentPanel } from "@/components/ai-agent/ai-agent-panel";
+import type { CalendarioDelEspacio } from "@/components/ai-agent/agenda-del-agente";
 
 type FollowupStep = { delay_minutes: number; focus: string };
 
@@ -18,6 +19,8 @@ export type AgenteFila = {
   followup_template_id?: string | null;
   lee_imagenes?: boolean;
   etiqueta_comprobante_id?: string | null;
+  agenda_activa?: boolean;
+  agenda_config?: unknown;
 };
 
 export type LineaOpcion = { id: string; label: string | null; display_phone_number: string };
@@ -52,7 +55,9 @@ export function AgentesPorLinea({
   mediaItems = [],
   templates = [],
   etiquetas = [],
+  calendario,
 }: {
+  calendario: CalendarioDelEspacio;
   agentes: AgenteFila[];
   lineas: LineaOpcion[];
   mediaItems?: MediaItem[];
@@ -79,6 +84,7 @@ export function AgentesPorLinea({
         mediaItems={mediosDe(null)}
         templates={templates}
         etiquetas={etiquetas}
+        calendario={calendario}
         whatsappAccountId={null}
         hayLlaveEnElEspacio={hayLlave}
       />
@@ -142,6 +148,7 @@ export function AgentesPorLinea({
         mediaItems={mediosDe(seleccion ?? null)}
         templates={templates}
         etiquetas={etiquetas}
+        calendario={calendario}
         whatsappAccountId={seleccion ?? null}
         hayLlaveEnElEspacio={hayLlave}
       />

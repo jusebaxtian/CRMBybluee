@@ -57,9 +57,10 @@ export type OutboundMessage = {
   sentFromApp?: boolean;
   /**
    * Lo que envio el mensaje cuando no es una persona: ia, campana, flujo, api o
-   * sistema (0165). La persona (sent_by_user_id) la pone la base con la sesion.
+   * sistema (0165). "agenda": mensajes de citas del agente de IA; su contenido
+   * nunca se le manda al proveedor de IA (ver notaParaLaIa). La persona (sent_by_user_id) la pone la base con la sesion.
    */
-  origen?: "ia" | "campana" | "flujo" | "api" | "sistema";
+  origen?: "ia" | "campana" | "flujo" | "api" | "sistema" | "agenda";
   /** Hora real del mensaje, cuando no es "ahora" (p. ej. un eco que Meta avisa despues). */
   createdAt?: string;
 };

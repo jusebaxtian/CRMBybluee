@@ -1,11 +1,14 @@
 "use client";
 
+import { MODELO_POR_DEFECTO } from "@/lib/ai/llave";
+import { modelosParaElegir } from "@/lib/ai/modelos";
 import { useActionState, useState } from "react";
 import { VistaPreviaPlantilla, type PlantillaParaVista } from "@/components/templates/vista-previa-plantilla";
 import { Bot, Sparkles } from "lucide-react";
 import { saveAiAgent, toggleAiAgentActive } from "@/app/actions/ai-agent";
 import { AiAgentMediaLibrary } from "@/components/ai-agent/ai-agent-media-library";
 import { AiAgentTestChat } from "@/components/ai-agent/ai-agent-test-chat";
+import { AgendaDelAgente, type CalendarioDelEspacio } from "@/components/ai-agent/agenda-del-agente";
 import { Button } from "@/components/ui/button";
 
 type FollowupStep = { delay_minutes: number; focus: string };
@@ -21,6 +24,8 @@ type AiAgent = {
   followup_template_id?: string | null;
   lee_imagenes?: boolean;
   etiqueta_comprobante_id?: string | null;
+  agenda_activa?: boolean;
+  agenda_config?: unknown;
 } | null;
 
 type MediaItem = {
@@ -72,7 +77,10 @@ export function AiAgentPanel({
   whatsappAccountId = null,
   hayLlaveEnElEspacio = false,
   etiquetas = [],
+  calendario,
 }: {
+  /** Google Calendar del dueno: donde caen las citas que agenda la IA. */
+  calendario: CalendarioDelEspacio;
   /** Etiquetas del espacio, para la que se pone al detectar un soporte de pago. */
   etiquetas?: { id: string; name: string }[];
   agent: AiAgent;
@@ -214,14 +222,22 @@ export function AiAgentPanel({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted">Modelo (opcional)</label>
-          <input
+          <label htmlFor="modelo-ia" className="mb-1 block text-xs font-medium text-muted">Modelo</label>
+          <select
+            id="modelo-ia"
             name="model"
-            type="text"
-            defaultValue={agent?.model ?? ""}
-            placeholder={provider === "openai" ? "gpt-4o-mini" : "claude-sonnet-5-5"}
+            // Al cambiar de proveedor la lista es otra: vuelve a su recomendado.
+            key={provider}
+            defaultValue={agent && agent.provider === provider ? agent.model : MODELO_POR_DEFECTO[provider]}
             className="w-full rounded-[9px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary"
-          />
+          >
+            {modelosParaElegir(provider, agent?.provider === provider ? agent.model : null).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nombre}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[11px] text-muted">Al guardar probamos que tu cuenta tenga acceso al modelo que elijas.</p>
         </div>
 
         <div>
@@ -409,6 +425,7 @@ export function AiAgentPanel({
           )}
         </div>
 
+        <AgendaDelAgente activaInicial={agent?.agenda_activa ?? false} configInicial={agent?.agenda_config} calendario={calendario} />
       </form>
 
       {agent && (

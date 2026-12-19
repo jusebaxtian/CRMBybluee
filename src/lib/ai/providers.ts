@@ -1,35 +1,65 @@
 import OpenAI, { toFile } from "openai";
 import Anthropic from "@anthropic-ai/sdk";
+import { piensaClaude, razonaOpenAi } from "@/lib/ai/modelos";
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+/** Formato obligatorio de la respuesta: el proveedor garantiza que el JSON lo cumple. */
+export type EsquemaDeRespuesta = { nombre: string; esquema: Record<string, unknown> };
+
+// Los modelos que razonan gastan el limite de salida pensando: con 500 la
+// respuesta salia cortada o vacia. A los demas les basta el limite corto.
+const LIMITE_CON_RAZONAMIENTO = 4000;
 
 export async function callOpenAi(
   apiKey: string,
   model: string,
   systemPrompt: string,
-  history: ChatTurn[]
+  history: ChatTurn[],
+  formato?: EsquemaDeRespuesta
 ): Promise<string> {
   const client = new OpenAI({ apiKey });
   const completion = await client.chat.completions.create({
     model,
-    max_tokens: 500,
+    ...limiteOpenAi(model, formato ? 900 : 500),
+    ...(formato
+      ? { response_format: { type: "json_schema" as const, json_schema: { name: formato.nombre, strict: true, schema: formato.esquema } } }
+      : {}),
     messages: [{ role: "system", content: systemPrompt }, ...history],
   });
   return completion.choices[0]?.message?.content?.trim() ?? "";
+}
+
+function limiteOpenAi(model: string, corto: number) {
+  return razonaOpenAi(model)
+    ? { max_completion_tokens: LIMITE_CON_RAZONAMIENTO, reasoning_effort: "low" as const }
+    : { max_completion_tokens: corto };
 }
 
 export async function callClaude(
   apiKey: string,
   model: string,
   systemPrompt: string,
-  history: ChatTurn[]
+  history: ChatTurn[],
+  formato?: EsquemaDeRespuesta
 ): Promise<string> {
   const client = new Anthropic({ apiKey });
+  const piensa = piensaClaude(model);
   const message = await client.messages.create({
     model,
-    max_tokens: 500,
+    max_tokens: piensa ? LIMITE_CON_RAZONAMIENTO : formato ? 900 : 500,
+    ...(piensa || formato
+      ? {
+          output_config: {
+            ...(piensa ? { effort: "low" as const } : {}),
+            ...(formato ? { format: { type: "json_schema" as const, schema: formato.esquema } } : {}),
+          },
+        }
+      : {}),
     system: systemPrompt,
-    messages: history,
+    // Claude exige que el primer turno sea del cliente, y un chat puede empezar
+    // con un mensaje del negocio (una campana, una plantilla).
+    messages: history[0]?.role === "assistant" ? [{ role: "user", content: "[Inicio del chat]" }, ...history] : history,
   });
   const textBlock = message.content.find((b) => b.type === "text");
   return textBlock && "text" in textBlock ? textBlock.text.trim() : "";
@@ -52,7 +82,7 @@ export async function leerImagenConIa(
   if (provider === "openai") {
     const completion = await new OpenAI(opciones).chat.completions.create({
       model,
-      max_tokens: 500,
+      ...limiteOpenAi(model, 500),
       response_format: { type: "json_object" },
       messages: [
         {
@@ -68,7 +98,8 @@ export async function leerImagenConIa(
   }
   const message = await new Anthropic(opciones).messages.create({
     model,
-    max_tokens: 500,
+    max_tokens: piensaClaude(model) ? LIMITE_CON_RAZONAMIENTO : 500,
+    ...(piensaClaude(model) ? { output_config: { effort: "low" as const } } : {}),
     messages: [
       {
         role: "user",
@@ -106,9 +137,10 @@ export async function callAiProvider(
   apiKey: string,
   model: string,
   systemPrompt: string,
-  history: ChatTurn[]
+  history: ChatTurn[],
+  formato?: EsquemaDeRespuesta
 ): Promise<string> {
   return provider === "openai"
-    ? callOpenAi(apiKey, model, systemPrompt, history)
-    : callClaude(apiKey, model, systemPrompt, history);
+    ? callOpenAi(apiKey, model, systemPrompt, history, formato)
+    : callClaude(apiKey, model, systemPrompt, history, formato);
 }

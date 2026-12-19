@@ -84,6 +84,12 @@ export default function PrivacyPolicyPage() {
               avisarte si ya tienes algo a esa hora.
             </li>
             <li>
+              Si activas “Agendar citas” en tu agente de IA, nuestro servidor consulta en qué
+              horas estás libre para ofrecérselas a tus clientes por WhatsApp y crea, cambia o
+              cancela en tu calendario las citas que ellos reserven. La información de tu
+              calendario no se le envía al proveedor de inteligencia artificial.
+            </li>
+            <li>
               Solo leemos y modificamos los eventos que ByBluee creó. No recorremos, mostramos
               ni almacenamos el resto de tus eventos.
             </li>

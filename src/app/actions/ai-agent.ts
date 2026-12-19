@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { callAiProvider, type ChatTurn } from "@/lib/ai/providers";
-import { buildSystemPrompt, interpretAiReply, customerRequestedHuman } from "@/lib/ai/agent";
+import { buildSystemPrompt, interpretAiReply, customerRequestedHuman, responderConCitas } from "@/lib/ai/agent";
+import { agendaDelAgente, ejecutarOrden, type MensajeDeCita } from "@/lib/agenda/agendar-ia";
+import { errorDeConfig, leerConfig, seccionDeCitas, textoConHorarios, type OrdenDeCita } from "@/lib/agenda/citas-ia";
+import { duenoDelEspacio } from "@/lib/agenda/calendario-del-equipo";
+import { conexionGoogleDe } from "@/lib/agenda/contexto-de-cita";
+import { getEnabledModuleKeys } from "@/lib/entitlements";
+import { MODULO_GOOGLE_CALENDAR } from "@/lib/integraciones/google/contexto";
 import { mediaKindFromMime, validateMediaFile } from "@/lib/whatsapp/media-limits";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
@@ -74,7 +80,7 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
     // agente aun no existe, se hereda la del espacio en vez de pedirla otra vez.
     const { data: agentesDelEspacio } = await supabase
       .from("ai_agents")
-      .select("api_key, provider, whatsapp_account_id")
+      .select("api_key, provider, model, whatsapp_account_id")
       .eq("workspace_id", workspaceId);
     const propio = (agentesDelEspacio ?? []).find(
       (a) => (a.whatsapp_account_id ?? null) === whatsappAccountId
@@ -86,7 +92,8 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
     const heredada = errorDeLlaveHeredada(cualquiera.provider as "openai" | "anthropic", provider);
     if (heredada) return { error: heredada };
     apiKey = cualquiera.api_key;
-    keyChanged = cualquiera.provider !== provider;
+    // Un modelo distinto tambien se prueba: no todas las cuentas tienen acceso a todos.
+    keyChanged = cualquiera.provider !== provider || propio?.model !== model;
   }
 
   if (submittedApiKey) {
@@ -103,7 +110,7 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
       ]);
     } catch (err) {
       return {
-        error: `No se pudo validar la API key: ${mensajeDeErrorDeProveedor(provider, err, model)}`,
+        error: `No se pudo conectar con la IA: ${mensajeDeErrorDeProveedor(provider, err, model)}`,
       };
     }
   }
@@ -116,6 +123,33 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
       .eq("workspace_id", workspaceId)
       .maybeSingle();
     if (!etiqueta) return { error: "Esa etiqueta no existe en tu cuenta." };
+  }
+
+  // Agendar citas (0207). Si el plan no incluye el calendario, el formulario no
+  // manda la configuracion y lo guardado se deja como esta.
+  let agenda: { agenda_activa: boolean; agenda_config: unknown } | null = null;
+  const agendaCruda = formData.get("agendaConfig");
+  if (typeof agendaCruda === "string" && agendaCruda) {
+    let parseada: unknown;
+    try {
+      parseada = JSON.parse(agendaCruda);
+    } catch {
+      return { error: "No se pudo leer la configuración de las citas. Recarga la página e intenta de nuevo." };
+    }
+    const config = leerConfig(parseada);
+    const activa = formData.get("agendaActiva") === "on";
+    if (activa) {
+      const problema = errorDeConfig(config);
+      if (problema) return { error: problema };
+      if (!(await getEnabledModuleKeys(supabase, workspaceId)).includes(MODULO_GOOGLE_CALENDAR)) {
+        return { error: "Tu plan no incluye Google Calendar, que es donde se agendan las citas." };
+      }
+      const conexion = await conexionGoogleDe(await duenoDelEspacio(workspaceId));
+      if (conexion?.estado !== "conectado") {
+        return { error: "Para agendar citas, el dueño de la cuenta debe conectar su Google Calendar en Configuración → Integraciones." };
+      }
+    }
+    agenda = { agenda_activa: activa, agenda_config: config };
   }
 
   // Un agente por linea: se actualiza el de esa linea o se crea si no existe.
@@ -138,6 +172,7 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
     followup_template_id: followupTemplateId,
     lee_imagenes: leeImagenes,
     etiqueta_comprobante_id: etiquetaComprobanteId,
+    ...(agenda ?? {}),
     updated_at: new Date().toISOString(),
   };
   const { error } = filaExistente
@@ -169,7 +204,9 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
 export async function testAiAgentMessage(
   history: { role: "user" | "assistant"; content: string }[],
   message: string,
-  whatsappAccountId?: string | null
+  whatsappAccountId?: string | null,
+  /** Ultimos horarios que se mostraron en esta prueba (para "el primero"). */
+  oferta: string[] = []
 ) {
   const ctx = await requireWorkspace();
   if ("error" in ctx) return { error: ctx.error };
@@ -177,7 +214,7 @@ export async function testAiAgentMessage(
 
   const consultaAgente = supabase
     .from("ai_agents")
-    .select("provider, api_key, model, agent_name, persona")
+    .select("provider, api_key, model, agent_name, persona, agenda_activa, agenda_config")
     .eq("workspace_id", workspaceId);
   const { data: agent } = await (whatsappAccountId
     ? consultaAgente.eq("whatsapp_account_id", whatsappAccountId)
@@ -201,27 +238,38 @@ export async function testAiAgentMessage(
       reply: "¡Claro que sí! Ya te conecto con nuestro equipo, en un momento te contactan 🙌",
       handoff: true,
       media: [] as { key: string; label: string }[],
+      citas: [] as MensajeDeCita[],
       handoffSource: "keyword" as const,
     };
   }
 
   const chatHistory: ChatTurn[] = [...history, { role: "user", content: message }];
 
+  const admin = createAdminClient();
+  const agenda = await agendaDelAgente(admin, workspaceId, agent);
+  const instrucciones = buildSystemPrompt(
+    agent.agent_name,
+    agent.persona,
+    mediaLibrary ?? [],
+    agenda ? seccionDeCitas(agenda, Date.now(), false) : null
+  );
+
   let rawReply: string;
+  let orden: OrdenDeCita | null = null;
   try {
-    rawReply = await callAiProvider(
-      agent.provider,
-      agent.api_key,
-      agent.model,
-      buildSystemPrompt(agent.agent_name, agent.persona, mediaLibrary ?? []),
-      chatHistory
-    );
+    if (agenda) {
+      const r = await responderConCitas(agent, instrucciones, chatHistory, agenda);
+      rawReply = r.texto;
+      orden = r.orden;
+    } else {
+      rawReply = await callAiProvider(agent.provider, agent.api_key, agent.model, instrucciones, chatHistory);
+    }
   } catch (err) {
     return {
       error: `No se pudo consultar la IA: ${err instanceof Error ? err.message : "error desconocido"}`,
     };
   }
-  if (!rawReply) return { error: "La IA no devolvió ninguna respuesta." };
+  if (!rawReply && !orden) return { error: "La IA no devolvió ninguna respuesta." };
 
   const { customerReply, handoff, mediaKeys } = interpretAiReply(rawReply);
   const mediaByKey = new Map((mediaLibrary ?? []).map((m) => [m.key, m]));
@@ -230,10 +278,21 @@ export async function testAiAgentMessage(
     .filter((m): m is NonNullable<typeof m> => !!m)
     .map((m) => ({ key: m.key, label: m.label }));
 
+  // En la prueba se consultan los horarios reales, pero no se reserva nada.
+  const cita =
+    agenda && orden && !handoff
+      ? await ejecutarOrden(
+          admin,
+          { workspaceId, contactId: null, conversationId: null, config: agenda, nombreAgente: agent.agent_name, oferta, simular: true },
+          orden
+        )
+      : null;
+
   return {
     success: true as const,
-    reply: customerReply,
-    handoff,
+    reply: !cita ? customerReply : orden?.accion === "horarios" ? textoConHorarios(customerReply) : "",
+    handoff: handoff || !!cita?.pasarAHumano,
+    citas: cita?.mensajes ?? [],
     media,
     handoffSource: handoff ? ("model" as const) : undefined,
   };

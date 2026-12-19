@@ -14,6 +14,7 @@ import { getMediaUrl, downloadMedia } from "@/lib/whatsapp/graph";
 import { notifyNewMessage } from "@/lib/push/send";
 import { vistaPreviaDeMensaje } from "@/lib/push/aviso";
 import { maybeRespondWithAiAgent } from "@/lib/ai/agent";
+import { textoDeFilaElegida } from "@/lib/agenda/citas-ia";
 import { espacioPausado } from "@/lib/billing/pausa";
 import { transcribeAudio } from "@/lib/ai/providers";
 import { toPublicUrl } from "@/lib/supabase/config";
@@ -533,12 +534,18 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
           message.type === "button" ? message.button?.text ?? null : message.interactive?.button_reply?.title ?? null;
         const isButtonTap = tappedButtonPayload !== null;
 
+        // El cliente eligio un horario de la lista que le mostro el agente de IA.
+        const filaElegida = message.interactive?.type === "list_reply" ? message.interactive.list_reply ?? null : null;
+        const horarioElegido = textoDeFilaElegida(filaElegida?.id);
+
         const contextWaMessageId = isReaction ? message.reaction?.message_id ?? null : message.context?.id ?? null;
 
         const messageBody = isReaction
           ? reactionEmoji || null
           : isButtonTap
             ? tappedButtonTitle
+            : filaElegida
+            ? horarioElegido ?? filaElegida.title
             : message.text?.body ??
               (message.image?.caption || message.video?.caption || message.document?.caption) ??
               (message.document?.filename ?? null) ??
@@ -561,7 +568,7 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
 
         const { error: insertError } = await recordInboundMessage(supabase, {
           conversationId: conversation.id,
-          messageType: isButtonTap ? "button" : message.type,
+          messageType: isButtonTap || filaElegida ? "button" : message.type,
           body: messageBody,
           mediaUrl,
           mediaMimeType,
@@ -618,6 +625,14 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
 
         // Cuenta pausada: ni flujos, ni automatizaciones, ni IA.
         if (pausado) continue;
+
+        // Eligio un horario de cita: lo termina el agente de IA que se lo ofrecio.
+        if (horarioElegido) {
+          void maybeRespondWithAiAgent(supabase, workspaceId, conversation.id, contact.id).catch((err) =>
+            console.error(`cita de IA fallida: workspace=${workspaceId} conversacion=${conversation.id}:`, err)
+          );
+          continue;
+        }
 
         // Flujos manda sobre todo lo demas. Si el contacto ya esta dentro de
         // uno, el flujo decide que pasa con este mensaje y nada mas se mete:
