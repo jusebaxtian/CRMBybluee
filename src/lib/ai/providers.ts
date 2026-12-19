@@ -36,6 +36,21 @@ function limiteOpenAi(model: string, corto: number) {
     : { max_completion_tokens: corto };
 }
 
+/**
+ * Claude exige que la conversacion empiece y termine con un turno del cliente.
+ * Un chat puede empezar con una campana, o terminar con un mensaje del negocio
+ * (una respuesta rapida, o el cliente mando algo sin texto): antes daba error 400
+ * y el cliente se quedaba sin respuesta.
+ */
+export function turnosParaClaude(history: ChatTurn[]): ChatTurn[] {
+  const turnos = [...history];
+  if (turnos[0]?.role !== "user") turnos.unshift({ role: "user", content: "[Inicio del chat]" });
+  if (turnos[turnos.length - 1].role !== "user") {
+    turnos.push({ role: "user", content: "[Nota interna, no la menciones: continúa la conversación con el siguiente mensaje para el cliente, sin repetir lo que ya le dijiste.]" });
+  }
+  return turnos;
+}
+
 export async function callClaude(
   apiKey: string,
   model: string,
@@ -57,9 +72,7 @@ export async function callClaude(
         }
       : {}),
     system: systemPrompt,
-    // Claude exige que el primer turno sea del cliente, y un chat puede empezar
-    // con un mensaje del negocio (una campana, una plantilla).
-    messages: history[0]?.role === "assistant" ? [{ role: "user", content: "[Inicio del chat]" }, ...history] : history,
+    messages: turnosParaClaude(history),
   });
   const textBlock = message.content.find((b) => b.type === "text");
   return textBlock && "text" in textBlock ? textBlock.text.trim() : "";
