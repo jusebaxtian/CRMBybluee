@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { imagenCompatible } from "@/lib/whatsapp/imagen-compatible";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -88,6 +89,16 @@ export async function POST(request: NextRequest) {
     } else {
       const validationError = validateMediaMime(kind, file.type) ?? validateMediaSize(kind, file.size);
       if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
+      if (kind === "image") {
+        try {
+          const lista = await imagenCompatible(Buffer.from(await file.arrayBuffer()), file.name);
+          uploadBody = lista.buffer;
+          contentType = lista.mime;
+          storedFilename = lista.nombre;
+        } catch (err) {
+          return NextResponse.json({ error: (err as Error).message }, { status: 400 });
+        }
+      }
     }
 
     const path = `${workspaceId}/templates/${Date.now()}-${nombreParaRuta(storedFilename)}`;

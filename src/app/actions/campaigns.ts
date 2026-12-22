@@ -1,5 +1,6 @@
 "use server";
 
+import { imagenCompatible } from "@/lib/whatsapp/imagen-compatible";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -84,10 +85,24 @@ export async function uploadCampaignMedia(formData: FormData) {
   const sizeError = validateMediaSize(mediaKind, file.size);
   if (sizeError) return { error: sizeError };
 
-  const admin = createAdminClient();
-  const path = `${workspaceId}/campaigns/${Date.now()}-${nombreParaRuta(file.name)}`;
+  let cuerpo: Buffer | File = file;
+  let tipoArchivo = file.type;
+  let nombreArchivo = file.name;
+  if (mediaKind === "image") {
+    try {
+      const lista = await imagenCompatible(Buffer.from(await file.arrayBuffer()), file.name);
+      cuerpo = lista.buffer;
+      tipoArchivo = lista.mime;
+      nombreArchivo = lista.nombre;
+    } catch (err) {
+      return { error: (err as Error).message };
+    }
+  }
 
-  const { error } = await admin.storage.from("chat-media").upload(path, file, { contentType: file.type });
+  const admin = createAdminClient();
+  const path = `${workspaceId}/campaigns/${Date.now()}-${nombreParaRuta(nombreArchivo)}`;
+
+  const { error } = await admin.storage.from("chat-media").upload(path, cuerpo, { contentType: tipoArchivo });
   if (error) return { error: error.message };
 
   const {
@@ -95,7 +110,7 @@ export async function uploadCampaignMedia(formData: FormData) {
   } = admin.storage.from("chat-media").getPublicUrl(path);
   const publicUrl = toPublicUrl(rawPublicUrl);
 
-  return { success: true as const, url: publicUrl, filename: file.name };
+  return { success: true as const, url: publicUrl, filename: nombreArchivo };
 }
 
 // Lets the campaign form show a live "se enviará a N contactos" count

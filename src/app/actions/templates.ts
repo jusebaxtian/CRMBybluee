@@ -1,5 +1,6 @@
 "use server";
 
+import { imagenCompatible } from "@/lib/whatsapp/imagen-compatible";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { deleteMetaTemplate, listTemplates } from "@/lib/whatsapp/graph";
@@ -133,11 +134,25 @@ export async function setTemplateHeaderMedia(templateId: string, formData: FormD
   const validationError = validateMediaFile(kind, file);
   if (validationError) return { error: validationError };
 
+  let cuerpo: Buffer | File = file;
+  let tipoArchivo = file.type;
+  let nombreArchivo = file.name;
+  if (kind === "image") {
+    try {
+      const lista = await imagenCompatible(Buffer.from(await file.arrayBuffer()), file.name);
+      cuerpo = lista.buffer;
+      tipoArchivo = lista.mime;
+      nombreArchivo = lista.nombre;
+    } catch (err) {
+      return { error: (err as Error).message };
+    }
+  }
+
   const admin = createAdminClient();
-  const path = `${workspaceId}/templates/${Date.now()}-${nombreParaRuta(file.name)}`;
+  const path = `${workspaceId}/templates/${Date.now()}-${nombreParaRuta(nombreArchivo)}`;
   const { error: uploadError } = await admin.storage
     .from("chat-media")
-    .upload(path, file, { contentType: file.type });
+    .upload(path, cuerpo, { contentType: tipoArchivo });
   if (uploadError) return { error: uploadError.message };
 
   const {
@@ -147,7 +162,7 @@ export async function setTemplateHeaderMedia(templateId: string, formData: FormD
 
   const { error } = await supabase
     .from("templates")
-    .update({ header_media_url: publicUrl, header_media_mime_type: file.type })
+    .update({ header_media_url: publicUrl, header_media_mime_type: tipoArchivo })
     .eq("id", templateId)
     .eq("workspace_id", workspaceId);
   if (error) return { error: error.message };

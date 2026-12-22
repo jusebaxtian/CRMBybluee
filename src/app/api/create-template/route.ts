@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { imagenCompatible } from "@/lib/whatsapp/imagen-compatible";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -151,6 +152,17 @@ export async function POST(request: NextRequest) {
     } else {
       const validationError = validateMediaFile(headerKind as "image" | "document", headerFile);
       if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
+      // Meta aprueba la plantilla con un WebP, pero despues rechaza cada envio: se convierte antes.
+      if (headerKind === "image") {
+        try {
+          const lista = await imagenCompatible(Buffer.from(await headerFile.arrayBuffer()), headerFile.name);
+          uploadBody = lista.buffer;
+          contentType = lista.mime;
+          storedFilename = lista.nombre;
+        } catch (err) {
+          return NextResponse.json({ error: (err as Error).message }, { status: 400 });
+        }
+      }
     }
 
     const buffer = Buffer.isBuffer(uploadBody) ? uploadBody : Buffer.from(await uploadBody.arrayBuffer());

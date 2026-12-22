@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { imagenCompatible } from "@/lib/whatsapp/imagen-compatible";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspaceId } from "@/lib/workspace";
@@ -76,12 +77,26 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  let cuerpo: Buffer | File = file;
+  let tipoArchivo = file.type;
+  let nombreArchivo = file.name;
+  if (mediaKind === "image") {
+    try {
+      const lista = await imagenCompatible(Buffer.from(await file.arrayBuffer()), file.name);
+      cuerpo = lista.buffer;
+      tipoArchivo = lista.mime;
+      nombreArchivo = lista.nombre;
+    } catch (err) {
+      return NextResponse.json({ error: (err as Error).message }, { status: 400 });
+    }
+  }
+
   const admin = createAdminClient();
-  const path = `${workspaceId}/automations/${Date.now()}-${nombreParaRuta(file.name)}`;
+  const path = `${workspaceId}/automations/${Date.now()}-${nombreParaRuta(nombreArchivo)}`;
 
   const { error } = await admin.storage
     .from("chat-media")
-    .upload(path, file, { contentType: file.type });
+    .upload(path, cuerpo, { contentType: tipoArchivo });
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -91,5 +106,5 @@ export async function POST(request: NextRequest) {
   } = admin.storage.from("chat-media").getPublicUrl(path);
   const publicUrl = toPublicUrl(rawPublicUrl2);
 
-  return NextResponse.json({ success: true, url: publicUrl, filename: file.name });
+  return NextResponse.json({ success: true, url: publicUrl, filename: nombreArchivo });
 }
