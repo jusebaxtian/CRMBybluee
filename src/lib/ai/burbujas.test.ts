@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_BURBUJAS, partirEnBurbujas, pausaAntesDe } from "@/lib/ai/burbujas";
+import { MAX_BURBUJAS, partirEnBurbujas, pausaAntesDe, RETRASO_MAXIMO_S, retrasoValido } from "@/lib/ai/burbujas";
 
 describe("partirEnBurbujas", () => {
   it("un mensaje corto sale en una sola burbuja", () => {
@@ -38,5 +38,19 @@ describe("pausaAntesDe", () => {
   it("entre 1,2 y 3,5 segundos según el largo", () => {
     expect(pausaAntesDe("ok")).toBeGreaterThanOrEqual(1200);
     expect(pausaAntesDe("x".repeat(1000))).toBe(3500);
+  });
+});
+
+describe("retraso del agente (0211)", () => {
+  it("acepta segundos enteros dentro del rango", () => {
+    expect(retrasoValido("5")).toBe(5);
+    expect(retrasoValido(7.6)).toBe(8);
+  });
+  it("lo que no sirve queda en 0 y lo grande en el tope", () => {
+    expect(retrasoValido("")).toBe(0);
+    expect(retrasoValido(null)).toBe(0);
+    expect(retrasoValido("abc")).toBe(0);
+    expect(retrasoValido(-3)).toBe(0);
+    expect(retrasoValido(500)).toBe(RETRASO_MAXIMO_S);
   });
 });

@@ -6,6 +6,16 @@
 
 /** Espera minima desde que llega el mensaje hasta la primera respuesta. */
 export const ESPERA_MINIMA_MS = 3000;
+/** Tope del retraso que elige cada cuenta para su agente (0211). */
+export const RETRASO_MAXIMO_S = 60;
+/** Meta quita el "escribiendo..." a los 25 segundos: se repite antes. */
+export const REPETIR_ESCRIBIENDO_MS = 20_000;
+
+/** Segundos de retraso validos: entero entre 0 y el tope; lo demas, 0. */
+export function retrasoValido(valor: unknown): number {
+  const n = Math.round(Number(valor));
+  return Number.isFinite(n) ? Math.min(RETRASO_MAXIMO_S, Math.max(0, n)) : 0;
+}
 /** Como mucho, cuantos mensajes separados manda por respuesta. */
 export const MAX_BURBUJAS = 3;
 /** Un parrafo mas largo que esto se parte por frases. */

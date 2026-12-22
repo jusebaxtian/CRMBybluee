@@ -2,7 +2,7 @@ import { tiempoLegible } from "@/lib/ai/seguimientos";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { callAiProvider, type ChatTurn } from "@/lib/ai/providers";
 import { sendInteractiveListMessage, sendTextMessage, sendMediaMessage, mostrarEscribiendo } from "@/lib/whatsapp/graph";
-import { ESPERA_MINIMA_MS, partirEnBurbujas, pausaAntesDe } from "@/lib/ai/burbujas";
+import { ESPERA_MINIMA_MS, partirEnBurbujas, pausaAntesDe, REPETIR_ESCRIBIENDO_MS, retrasoValido } from "@/lib/ai/burbujas";
 import { isContactExcludedFromAutomations } from "@/lib/automations/engine";
 import { resolveSendAccount } from "@/lib/whatsapp/account";
 import { recordOutboundMessage } from "@/lib/messaging/record";
@@ -252,7 +252,7 @@ export async function agenteDeLaLinea(
 
   const { data: agentes } = await supabase
     .from("ai_agents")
-    .select("id, provider, api_key, model, agent_name, persona, is_active, whatsapp_account_id, lee_imagenes, agenda_activa, agenda_config")
+    .select("id, provider, api_key, model, agent_name, persona, is_active, whatsapp_account_id, lee_imagenes, retraso_segundos, agenda_activa, agenda_config")
     .eq("workspace_id", workspaceId);
   if (!agentes || agentes.length === 0) return null;
   return (
@@ -610,10 +610,13 @@ export async function maybeRespondWithAiAgent(
   // Juanes responde "como persona" (1 dic 2026): "escribiendo..." mientras piensa,
   // al menos 3 segundos de espera y las respuestas largas en 2 o 3 mensajes.
   const comoPersona = "esVendedor" in agent;
+  // El agente de cada cuenta puede esperar unos segundos con "escribiendo..." (0211).
+  const retrasoMs = comoPersona ? ESPERA_MINIMA_MS : retrasoValido("retraso_segundos" in agent ? agent.retraso_segundos : 0) * 1000;
+  const conEscribiendo = comoPersona || retrasoMs > 0;
   const ultimoEntranteId = ((pastMessages ?? []).find((m) => m.direction === "in")?.wa_message_id as string | null | undefined) ?? null;
   const inicio = Date.now();
   const escribiendo = async () => {
-    if (!comoPersona || !ultimoEntranteId) return;
+    if (!conEscribiendo || !ultimoEntranteId) return;
     try {
       await mostrarEscribiendo(account.phone_number_id, account.access_token, ultimoEntranteId);
     } catch {
@@ -650,9 +653,15 @@ export async function maybeRespondWithAiAgent(
   const { customerReply: parsedReply, handoff, mediaKeys: requestedKeys } = interpretAiReply(reply);
   let customerReply = formatoWhatsApp(parsedReply);
 
-  if (comoPersona || agenda) {
-    const falta = comoPersona ? ESPERA_MINIMA_MS - (Date.now() - inicio) : 0;
-    if (falta > 0) await new Promise((res) => setTimeout(res, falta));
+  if (conEscribiendo || agenda) {
+    // Se espera lo que falte del retraso; Meta quita el "escribiendo..." a los 25 s, asi que se repite.
+    let falta = retrasoMs - (Date.now() - inicio);
+    while (falta > 0) {
+      const tramo = Math.min(falta, REPETIR_ESCRIBIENDO_MS);
+      await new Promise((res) => setTimeout(res, tramo));
+      falta -= tramo;
+      if (falta > 0) await escribiendo();
+    }
     // Si el cliente escribio otra vez mientras tanto, responde ese mensaje (con
     // todo el historial) y este se calla: asi no salen dos respuestas seguidas.
     const { data: masNuevo } = await supabase

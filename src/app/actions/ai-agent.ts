@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { retrasoValido } from "@/lib/ai/burbujas";
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPlatformAdmin } from "@/lib/admin";
@@ -31,6 +32,8 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
   const followupTemplateId = String(formData.get("followupTemplateId") ?? "").trim() || null;
   // Lectura de imagenes y etiqueta del soporte de pago (0167, 0178): se activan a mano.
   const leeImagenes = formData.get("leeImagenes") === "on";
+  // Retraso con "escribiendo..." (0211). Sin la casilla, 0: responde apenas tiene la respuesta.
+  const retrasoSegundos = formData.get("retrasoActivo") === "on" ? retrasoValido(formData.get("retrasoSegundos")) : 0;
   const etiquetaComprobanteId = leeImagenes ? String(formData.get("etiquetaComprobanteId") ?? "").trim() || null : null;
 
   let followupSteps: { delay_minutes: number; focus: string }[] = [];
@@ -173,6 +176,7 @@ export async function saveAiAgent(_prevState: unknown, formData: FormData) {
     followup_steps: followupSteps,
     followup_template_id: followupTemplateId,
     lee_imagenes: leeImagenes,
+    retraso_segundos: retrasoSegundos,
     etiqueta_comprobante_id: etiquetaComprobanteId,
     ...(agenda ?? {}),
     updated_at: new Date().toISOString(),

@@ -19,6 +19,7 @@ export type AgenteFila = {
   followup_steps?: FollowupStep[];
   followup_template_id?: string | null;
   lee_imagenes?: boolean;
+  retraso_segundos?: number;
   etiqueta_comprobante_id?: string | null;
   agenda_activa?: boolean;
   agenda_config?: unknown;

@@ -1,5 +1,6 @@
 "use client";
 
+import { RETRASO_MAXIMO_S } from "@/lib/ai/burbujas";
 import { MODELO_POR_DEFECTO } from "@/lib/ai/llave";
 import { modelosParaElegir } from "@/lib/ai/modelos";
 import { useActionState, useRef, useState } from "react";
@@ -24,6 +25,7 @@ type AiAgent = {
   followup_steps?: FollowupStep[];
   followup_template_id?: string | null;
   lee_imagenes?: boolean;
+  retraso_segundos?: number;
   etiqueta_comprobante_id?: string | null;
   agenda_activa?: boolean;
   agenda_config?: unknown;
@@ -105,6 +107,8 @@ export function AiAgentPanel({
   const [togglePending, setTogglePending] = useState(false);
   const [followupEnabled, setFollowupEnabled] = useState(agent?.followup_enabled ?? false);
   const [leeImagenes, setLeeImagenes] = useState(agent?.lee_imagenes ?? false);
+  const [retrasoActivo, setRetrasoActivo] = useState((agent?.retraso_segundos ?? 0) > 0);
+  const [retrasoSegundos, setRetrasoSegundos] = useState(String((agent?.retraso_segundos ?? 0) > 0 ? agent?.retraso_segundos : 5));
   const [steps, setSteps] = useState<StepDraft[]>(() => {
     if (agent?.followup_steps && agent.followup_steps.length > 0) {
       return agent.followup_steps.map((s) => {
@@ -391,6 +395,40 @@ export function AiAgentPanel({
                   </p>
                 )}
               </div>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-lg border border-border p-4">
+          <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <input
+              type="checkbox"
+              name="retrasoActivo"
+              checked={retrasoActivo}
+              onChange={(e) => setRetrasoActivo(e.target.checked)}
+              className="h-4 w-4 rounded border-border"
+            />
+            Esperar antes de responder, mostrando “escribiendo…”
+          </label>
+          <p className="mt-1 text-[11px] text-muted">
+            Así no responde en 0 segundos y se siente más natural. Mientras espera, el cliente ve “escribiendo…” en su WhatsApp y su
+            mensaje queda como leído (palomitas azules). Si el cliente escribe otra vez mientras tanto, el agente responde todo junto en un
+            solo mensaje.
+          </p>
+          {retrasoActivo && (
+            <div className="mt-3 flex items-center gap-2">
+              <input
+                type="number"
+                name="retrasoSegundos"
+                min={1}
+                max={RETRASO_MAXIMO_S}
+                step={1}
+                value={retrasoSegundos}
+                onChange={(e) => setRetrasoSegundos(e.target.value)}
+                aria-label="Segundos de espera"
+                className="w-20 rounded-[9px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary"
+              />
+              <span className="text-[13px] text-muted">segundos (de 1 a {RETRASO_MAXIMO_S}). Recomendado: entre 3 y 8.</span>
             </div>
           )}
         </div>
