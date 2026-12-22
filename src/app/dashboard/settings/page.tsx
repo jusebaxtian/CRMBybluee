@@ -1,5 +1,6 @@
 import { coexistenciaPermitidaPara } from "@/lib/whatsapp/coexistencia";
 import { HorarioSilencio } from "@/components/settings/horario-silencio";
+import { SaludoPendiente } from "@/components/settings/saludo-pendiente";
 import { redirect } from "next/navigation";
 import { Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -108,7 +109,7 @@ export default async function SettingsPage() {
 
   // Horario de silencio (0192).
   const { data: silencio } = workspaceId
-    ? await supabase.from("workspaces").select("silencio_activo, silencio_inicio, silencio_fin").eq("id", workspaceId).maybeSingle()
+    ? await supabase.from("workspaces").select("silencio_activo, silencio_inicio, silencio_fin, saludo_pendiente_activo, saludo_pendiente_texto").eq("id", workspaceId).maybeSingle()
     : { data: null };
 
   // Compras reportadas a Meta (0197): las ultimas 5 de cada linea, con su estado.
@@ -134,6 +135,12 @@ export default async function SettingsPage() {
           activo: !!silencio?.silencio_activo,
           inicio: (silencio?.silencio_inicio as string | undefined) ?? "22:00",
           fin: (silencio?.silencio_fin as string | undefined) ?? "05:00",
+        }}
+      />
+      <SaludoPendiente
+        inicial={{
+          activo: silencio?.saludo_pendiente_activo !== false,
+          texto: (silencio?.saludo_pendiente_texto as string | null | undefined) ?? "",
         }}
       />
       <WhatsAppApiPanel accounts={accounts} phoneStatuses={phoneStatuses} maxNumbers={maxWhatsappNumbers} coexistencia={coexistenciaPermitidaPara(workspaceId)} />

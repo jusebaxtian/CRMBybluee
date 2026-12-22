@@ -524,7 +524,11 @@ export async function maybeRespondWithAiAgent(
   supabase: ReturnType<typeof createAdminClient>,
   workspaceId: string,
   conversationId: string,
-  contactId: string
+  contactId: string,
+  opciones: {
+    /** El primer mensaje llego vacio (131060): la IA lee esta nota en su lugar (0212). */
+    notaEnLugarDelMensaje?: string;
+  } = {}
 ) {
   const { data: conversation } = await supabase
     .from("conversations")
@@ -568,6 +572,7 @@ export async function maybeRespondWithAiAgent(
     .limit(HISTORY_LIMIT);
 
   const history = await historialDelChat(supabase, conversationId);
+  if (opciones.notaEnLugarDelMensaje) history.push({ role: "user", content: opciones.notaEnLugarDelMensaje });
 
   if (history.length === 0) return;
 

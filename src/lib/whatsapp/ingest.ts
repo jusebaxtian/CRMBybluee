@@ -22,6 +22,7 @@ import { toPublicUrl } from "@/lib/supabase/config";
 import { recordInboundMessage } from "@/lib/messaging/record";
 import { contactoEnBloqueDeIa, iniciarPorBoton, iniciarPorMensaje, procesarEntrada } from "@/lib/flujos/motor";
 import { AVISO_PENDIENTE, traducirErrorEntrante, traducirErrorEnvio } from "@/lib/whatsapp/errores";
+import { saludarSiSigueVacio } from "@/lib/whatsapp/saludo-pendiente";
 import { ingestarCuentaActualizada, ingestarEcos, ingestarHistorial, ingestarSyncDeContactos } from "@/lib/whatsapp/coexistencia-ingest";
 
 // WhatsApp never tells a business when a customer has blocked them (privacy
@@ -381,6 +382,8 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
           console.info("whatsapp webhook: llego el contenido de un mensaje pendiente (131060)", {
             waMessageId: message.id,
             type: message.type,
+            // Cuanto tardo Meta en mandar el contenido: sirve para ajustar la espera del saludo (0212).
+            segundosDeDemora: Math.round(Date.now() / 1000 - Number(message.timestamp)),
           });
           await supabase.from("messages").delete().eq("id", existing.id);
         }
@@ -626,6 +629,18 @@ export async function ingestWhatsAppWebhook(payload: WhatsAppWebhookPayload) {
 
         // Cuenta pausada: ni flujos, ni automatizaciones, ni IA.
         if (pausado) continue;
+
+        // Primer mensaje vacio (131060): si a los 10 s Meta no mando el contenido, se saluda (0212).
+        if (errorEntrante?.code === 131060) {
+          void saludarSiSigueVacio(supabase, {
+            workspaceId,
+            conversationId: conversation.id,
+            contactId: contact.id,
+            waId,
+            whatsappAccountId,
+            waMessageId: message.id,
+          }).catch((err) => console.error(`saludo de mensaje pendiente fallido: workspace=${workspaceId} conversacion=${conversation.id}:`, err));
+        }
 
         // Botones del recordatorio de la cita (0208), o la nueva hora que eligio
         // despues de tocar "Cambiar la cita": se resuelven sin pasar por la IA.
