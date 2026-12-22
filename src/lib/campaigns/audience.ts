@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Etapa } from "@/lib/leads/etapas";
+import { finDelDia, inicioDelDia } from "@/lib/leads/meses";
 
 export type AudienceParams = {
   includeTagIds: string[];
@@ -10,6 +12,23 @@ export type AudienceParams = {
   etapas?: string[];
   /** Solo los contactos con una conversacion asignada a este asesor (0179). */
   asignadoId?: string | null;
+  /**
+   * Solo los contactos que llegaron a esta etapa entre estas fechas ("AAAA-MM-DD",
+   * dias de Colombia), igual que el filtro de fechas de Admin > Leads (0210).
+   */
+  etapaFecha?: EtapaFecha | null;
+};
+
+export type EtapaFecha = { de: Etapa; desde: string | null; hasta: string | null };
+
+/** Columna de lead_etapas con la fecha en que el contacto llego a cada etapa. */
+const COLUMNA_DE_ETAPA: Record<Etapa, string> = {
+  frio: "frio_el",
+  tibio: "tibio_el",
+  caliente: "caliente_el",
+  pago: "pago_el",
+  inactivo: "inactivo_el",
+  no_interesado: "no_interesado_el",
 };
 
 type ResolvedRecipientRow = { contact_id: string; has_open_window: boolean };
@@ -31,7 +50,7 @@ export async function resolveCampaignAudience(
   workspaceId: string,
   params: AudienceParams
 ): Promise<{ contactIds: string[]; matchedBeforeWindow: number }> {
-  const { includeTagIds, excludeTagIds, createdFromRaw, createdToRaw, audienceWindow, etapas, asignadoId } = params;
+  const { includeTagIds, excludeTagIds, createdFromRaw, createdToRaw, audienceWindow, etapas, asignadoId, etapaFecha } = params;
 
   // PostgREST hard-caps ANY single response (including an RPC that returns
   // a table, like this one) at 1000 rows — a tag matching more than that
@@ -90,6 +109,26 @@ export async function resolveCampaignAudience(
       if ((data ?? []).length < PAGE_SIZE) break;
     }
     for (const id of [...ventanaPorContacto.keys()]) if (!suyos.has(id)) ventanaPorContacto.delete(id);
+  }
+
+  // Solo los que llegaron a la etapa en el rango: se cruza con lead_etapas.
+  if (etapaFecha && (etapaFecha.desde || etapaFecha.hasta)) {
+    const columna = COLUMNA_DE_ETAPA[etapaFecha.de];
+    const enRango = new Set<string>();
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      let consulta = supabase.from("lead_etapas").select("contact_id").eq("workspace_id", workspaceId);
+      if (etapaFecha.desde) consulta = consulta.gte(columna, inicioDelDia(etapaFecha.desde));
+      if (etapaFecha.hasta) consulta = consulta.lte(columna, finDelDia(etapaFecha.hasta));
+      const { data, error } = await consulta.order("contact_id").range(offset, offset + PAGE_SIZE - 1);
+      if (error) {
+        console.error("audiencia por fecha de etapa:", error.message);
+        // Igual que con el asesor: sin poder filtrar no se manda a nadie.
+        return { contactIds: [], matchedBeforeWindow: 0 };
+      }
+      for (const l of data ?? []) enRango.add(l.contact_id as string);
+      if ((data ?? []).length < PAGE_SIZE) break;
+    }
+    for (const id of [...ventanaPorContacto.keys()]) if (!enRango.has(id)) ventanaPorContacto.delete(id);
   }
 
   const matchedBeforeWindow = ventanaPorContacto.size;

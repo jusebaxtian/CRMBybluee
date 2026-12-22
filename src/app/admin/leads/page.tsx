@@ -4,6 +4,7 @@ import { isPlatformAdmin } from "@/lib/admin";
 import { personasConChats } from "@/lib/agents";
 import { isPhoneNumber } from "@/lib/whatsapp/identity";
 import { esEtapa, ESTILO_ETAPA, ETAPAS, fechaDeEtapa, type Etapa } from "@/lib/leads/etapas";
+import { diaValido, finDelDia, inicioDelDia, mesDelRango, textoDelRango, ultimosMeses } from "@/lib/leads/meses";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +39,6 @@ type Filtros = {
 
 const fecha = (iso: string) =>
   new Date(iso).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Bogota" });
-
-/** Colombia no cambia de hora: el dia va de -05:00 a -05:00. */
-const inicioDelDia = (dia: string) => new Date(`${dia}T00:00:00-05:00`).toISOString();
-const finDelDia = (dia: string) => new Date(`${dia}T23:59:59.999-05:00`).toISOString();
-const diaValido = (dia?: string) => (dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null);
 
 const CAMPO = "rounded-[9px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary";
 
@@ -112,10 +108,19 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     const p = new URLSearchParams();
     if (etapa) p.set("etapa", etapa);
     if (asignado && asignado !== "sin") p.set("asignado", asignado);
+    // El rango de fechas viaja a la campaña: la audiencia es la misma que se ve aqui.
+    if (desde || hasta) {
+      p.set("fechaDe", fechaDe);
+      if (desde) p.set("desde", desde);
+      if (hasta) p.set("hasta", hasta);
+    }
     const q = p.toString();
     return q ? `/dashboard/campaigns/new?${q}` : "/dashboard/campaigns/new";
   })();
-  const textoCampana = [asesorElegido, etapa ? ESTILO_ETAPA[etapa].texto : null].filter(Boolean).join(" · ");
+  const mesElegido = mesDelRango(desde, hasta);
+  const textoRango = textoDelRango(desde, hasta);
+  const meses = ultimosMeses();
+  const textoCampana = [asesorElegido, etapa ? ESTILO_ETAPA[etapa].texto : null, mesElegido?.corto ?? textoRango].filter(Boolean).join(" · ");
 
   const enlace = (cambios: Partial<Filtros>) => {
     const p = new URLSearchParams();
@@ -140,7 +145,38 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         </Link>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs text-muted">Mes:</span>
+        <Link
+          href={enlace({ desde: "", hasta: "", pagina: "" })}
+          aria-current={!desde && !hasta ? "true" : undefined}
+          className={`rounded-full border px-2.5 py-1 text-xs ${!desde && !hasta ? "border-primary bg-primary/10 text-primary" : "border-border text-muted hover:bg-surface-hover"}`}
+        >
+          Todos
+        </Link>
+        {meses.map((m) => {
+          const activo = mesElegido?.desde === m.desde;
+          return (
+            <Link
+              key={m.desde}
+              href={enlace({ desde: m.desde, hasta: m.hasta, pagina: "" })}
+              aria-current={activo ? "true" : undefined}
+              className={`rounded-full border px-2.5 py-1 text-xs ${activo ? "border-primary bg-primary/10 text-primary" : "border-border text-muted hover:bg-surface-hover"}`}
+            >
+              {m.corto}
+            </Link>
+          );
+        })}
+      </div>
+      {textoRango && (
+        <p className="mt-2 text-xs text-muted">
+          Mostrando <span className="font-semibold text-foreground">{textoRango}</span>, por la fecha en que llegó a{" "}
+          <span className="font-semibold text-foreground">{ESTILO_ETAPA[fechaDe].texto}</span>. Las tarjetas, la tabla de asesores y la
+          campaña usan este rango.
+        </p>
+      )}
+
+      <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-6">
         {ETAPAS.map((e) => (
           <Link
             key={e}

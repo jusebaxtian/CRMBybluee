@@ -5,6 +5,7 @@ import { NewCampaignForm, type CampaignInitialValues } from "@/components/campai
 import { getWorkspaceId } from "@/lib/workspace";
 import { requireModule } from "@/lib/entitlements";
 import { noSePuedeUsar } from "@/lib/whatsapp/limite-plantilla";
+import { esEtapa } from "@/lib/leads/etapas";
 
 export default async function EditCampaignPage({
   params,
@@ -19,7 +20,7 @@ export default async function EditCampaignPage({
   const { data: campaign } = await supabase
     .from("campaigns")
     .select(
-      "id, name, status, send_type, template_id, message_body, media_url, media_filename, audience_tag_ids, audience_exclude_tag_ids, audience_etapas, audience_asignado_id, audience_created_from, audience_created_to, audience_window, scheduled_at, whatsapp_account_id"
+      "id, name, status, send_type, template_id, message_body, media_url, media_filename, audience_tag_ids, audience_exclude_tag_ids, audience_etapas, audience_asignado_id, audience_etapa_fecha_de, audience_etapa_desde, audience_etapa_hasta, audience_created_from, audience_created_to, audience_window, scheduled_at, whatsapp_account_id"
     )
     .eq("id", id)
     .eq("workspace_id", workspaceId ?? "")
@@ -67,6 +68,10 @@ export default async function EditCampaignPage({
     excludeTagIds: campaign.audience_exclude_tag_ids ?? [],
     etapas: campaign.audience_etapas ?? [],
     asignadoId: campaign.audience_asignado_id ?? null,
+    etapaFecha:
+      esEtapa(campaign.audience_etapa_fecha_de) && (campaign.audience_etapa_desde || campaign.audience_etapa_hasta)
+        ? { de: campaign.audience_etapa_fecha_de, desde: campaign.audience_etapa_desde, hasta: campaign.audience_etapa_hasta }
+        : null,
     createdFrom: campaign.audience_created_from ? campaign.audience_created_from.slice(0, 10) : null,
     createdTo: campaign.audience_created_to ? campaign.audience_created_to.slice(0, 10) : null,
     scheduledAt: campaign.scheduled_at,

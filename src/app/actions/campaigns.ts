@@ -10,6 +10,7 @@ import { startCampaignSend } from "@/lib/campaigns/send";
 import { toPublicUrl } from "@/lib/supabase/config";
 import { requireWorkspace } from "@/lib/auth/with-workspace";
 import { esEtapa } from "@/lib/leads/etapas";
+import { diaValido } from "@/lib/leads/meses";
 import { nombreParaRuta } from "@/lib/storage/nombre-archivo";
 import { errorDeLimite, LIMITE_POR_TRAMO, type LimiteDeLinea } from "@/lib/campaigns/limite-envio";
 import { getPhoneNumberStatus, getWabaStatus, tramoEfectivo } from "@/lib/whatsapp/graph";
@@ -22,6 +23,7 @@ function readAudienceParams(formData: FormData, sendType: "template" | "free_tex
     createdToRaw: String(formData.get("createdTo") ?? "") || null,
     etapas: formData.getAll("etapas").map(String).filter(esEtapa),
     asignadoId: /^[0-9a-f-]{36}$/i.test(String(formData.get("asignadoId") ?? "")) ? String(formData.get("asignadoId")) : null,
+    etapaFecha: leerEtapaFecha(formData),
     // Free-form messages only work within the 24h window — forcing this
     // avoids creating a campaign that would fail on every single recipient.
     // Una plantilla, en cambio, llega con la ventana abierta o cerrada: para
@@ -30,6 +32,24 @@ function readAudienceParams(formData: FormData, sendType: "template" | "free_tex
     // en las ultimas 24 h (69 contactos quedaban en 3) y los borradores viejos
     // lo guardaron.
     audienceWindow: sendType === "free_text" ? "open" : "all",
+  };
+}
+
+/** La fecha de llegada a una etapa que viene de Admin > Leads (0210), o null sin fechas. */
+function leerEtapaFecha(formData: FormData): AudienceParams["etapaFecha"] {
+  const de = String(formData.get("etapaFechaDe") ?? "");
+  const desde = diaValido(String(formData.get("etapaDesde") ?? ""));
+  const hasta = diaValido(String(formData.get("etapaHasta") ?? ""));
+  if (!esEtapa(de) || (!desde && !hasta)) return null;
+  return { de, desde, hasta };
+}
+
+/** Columnas de la campaña para la fecha de llegada a la etapa. */
+function columnasEtapaFecha(f: AudienceParams["etapaFecha"]) {
+  return {
+    audience_etapa_fecha_de: f?.de ?? null,
+    audience_etapa_desde: f?.desde ?? null,
+    audience_etapa_hasta: f?.hasta ?? null,
   };
 }
 
@@ -215,6 +235,7 @@ export async function createCampaign(_prevState: unknown, formData: FormData) {
       audience_exclude_tag_ids: audienceParams.excludeTagIds.length > 0 ? audienceParams.excludeTagIds : null,
       audience_etapas: audienceParams.etapas?.length ? audienceParams.etapas : null,
       audience_asignado_id: audienceParams.asignadoId ?? null,
+      ...columnasEtapaFecha(audienceParams.etapaFecha),
       audience_created_from: audienceParams.createdFromRaw
         ? new Date(audienceParams.createdFromRaw).toISOString()
         : null,
@@ -341,6 +362,7 @@ export async function updateCampaign(campaignId: string, _prevState: unknown, fo
       audience_exclude_tag_ids: audienceParams.excludeTagIds.length > 0 ? audienceParams.excludeTagIds : null,
       audience_etapas: audienceParams.etapas?.length ? audienceParams.etapas : null,
       audience_asignado_id: audienceParams.asignadoId ?? null,
+      ...columnasEtapaFecha(audienceParams.etapaFecha),
       audience_created_from: audienceParams.createdFromRaw
         ? new Date(audienceParams.createdFromRaw).toISOString()
         : null,

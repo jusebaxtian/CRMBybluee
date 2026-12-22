@@ -5,7 +5,9 @@ import { VistaPreviaPlantilla, type PlantillaParaVista } from "@/components/temp
 import { Info, Users } from "lucide-react";
 import { createCampaign, updateCampaign, uploadCampaignMedia, previewAudienceCount, limiteDeEnvio } from "@/app/actions/campaigns";
 import { evaluarLimite, type LimiteDeLinea } from "@/lib/campaigns/limite-envio";
-import { ESTILO_ETAPA, ETAPAS } from "@/lib/leads/etapas";
+import { esEtapa, ESTILO_ETAPA, ETAPAS } from "@/lib/leads/etapas";
+import { textoDelRango } from "@/lib/leads/meses";
+import type { EtapaFecha } from "@/lib/campaigns/audience";
 import { costoEstimadoCop, esCategoriaConocida, NOMBRE_CATEGORIA, TARIFA_PLANTILLA_COP } from "@/lib/whatsapp/costo-plantilla";
 
 type Template = PlantillaParaVista & { status: string; waba_id?: string; category?: string | null };
@@ -32,6 +34,8 @@ export type CampaignInitialValues = {
   excludeTagIds: string[];
   etapas?: string[];
   asignadoId?: string | null;
+  /** Fecha en que llego a una etapa, desde Admin > Leads (0210). */
+  etapaFecha?: EtapaFecha | null;
   createdFrom: string | null;
   createdTo: string | null;
   scheduledAt: string | null; // ISO
@@ -57,6 +61,7 @@ export function NewCampaignForm({
   etapasIniciales = [],
   asesores = [],
   asignadoInicial = "",
+  etapaFechaInicial = null,
 }: {
   templates: Template[];
   tags: Tag[];
@@ -72,6 +77,8 @@ export function NewCampaignForm({
   asesores?: { id: string; nombre: string }[];
   /** Asesor ya elegido al venir desde Admin > Leads. */
   asignadoInicial?: string;
+  /** Rango de fechas de Admin > Leads (por ejemplo, un mes). */
+  etapaFechaInicial?: EtapaFecha | null;
 }) {
   const boundAction = mode === "edit" && campaignId ? updateCampaign.bind(null, campaignId) : createCampaign;
   const [state, action, pending] = useActionState(boundAction, undefined);
@@ -105,6 +112,10 @@ export function NewCampaignForm({
   const [excludeTagIds, setExcludeTagIds] = useState<string[]>(initialValues?.excludeTagIds ?? []);
   const [etapas, setEtapas] = useState<string[]>(initialValues?.etapas ?? etapasIniciales);
   const [asignadoId, setAsignadoId] = useState<string>(initialValues?.asignadoId ?? asignadoInicial);
+  const fechaInicial = initialValues?.etapaFecha ?? etapaFechaInicial;
+  const [etapaFechaDe, setEtapaFechaDe] = useState<string>(fechaInicial?.de ?? "frio");
+  const [etapaDesde, setEtapaDesde] = useState(fechaInicial?.desde ?? "");
+  const [etapaHasta, setEtapaHasta] = useState(fechaInicial?.hasta ?? "");
   const [createdFrom, setCreatedFrom] = useState(initialValues?.createdFrom ?? "");
   const [createdTo, setCreatedTo] = useState(initialValues?.createdTo ?? "");
   const [sendMode, setSendMode] = useState<"now" | "schedule">(initialValues?.scheduledAt ? "schedule" : "now");
@@ -145,6 +156,11 @@ export function NewCampaignForm({
     excludeTagIds.forEach((id) => formData.append("excludeTagIds", id));
     etapas.forEach((e) => formData.append("etapas", e));
     if (asignadoId) formData.set("asignadoId", asignadoId);
+    if (etapaDesde || etapaHasta) {
+      formData.set("etapaFechaDe", etapaFechaDe);
+      formData.set("etapaDesde", etapaDesde);
+      formData.set("etapaHasta", etapaHasta);
+    }
     if (createdFrom) formData.set("createdFrom", createdFrom);
     if (createdTo) formData.set("createdTo", createdTo);
 
@@ -155,7 +171,7 @@ export function NewCampaignForm({
         .finally(() => setCountLoading(false));
     }, 350);
     return () => clearTimeout(timeout);
-  }, [sendType, includeTagIds, excludeTagIds, etapas, asignadoId, createdFrom, createdTo]);
+  }, [sendType, includeTagIds, excludeTagIds, etapas, asignadoId, etapaFechaDe, etapaDesde, etapaHasta, createdFrom, createdTo]);
 
   async function handleFile(file: File, kind: Exclude<MediaKind, "">) {
     setUploading(true);
@@ -387,6 +403,64 @@ export function NewCampaignForm({
                 </option>
               ))}
             </select>
+          </div>
+        )}
+
+        {usaEtapas && (
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted">Fecha en que llegó a la etapa</label>
+            <p className="mb-2 text-[11px] text-muted">
+              {etapaDesde || etapaHasta
+                ? `Solo quienes llegaron a ${ESTILO_ETAPA[esEtapa(etapaFechaDe) ? etapaFechaDe : "frio"].texto} en ${textoDelRango(etapaDesde || null, etapaHasta || null)}, como en Admin > Leads.`
+                : "Igual que el filtro de fechas de Admin > Leads. Sin fechas, no filtra."}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                aria-label="Etapa de la fecha"
+                value={etapaFechaDe}
+                onChange={(e) => setEtapaFechaDe(e.target.value)}
+                className="w-full rounded-[9px] border border-border bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
+              >
+                {ETAPAS.map((e) => (
+                  <option key={e} value={e}>
+                    {ESTILO_ETAPA[e].texto}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="date"
+                aria-label="Llegó desde"
+                value={etapaDesde}
+                onChange={(e) => setEtapaDesde(e.target.value)}
+                className="w-full rounded-[9px] border border-border bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
+              />
+              <input
+                type="date"
+                aria-label="Llegó hasta"
+                value={etapaHasta}
+                onChange={(e) => setEtapaHasta(e.target.value)}
+                className="w-full rounded-[9px] border border-border bg-background px-2 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
+              />
+            </div>
+            {(etapaDesde || etapaHasta) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEtapaDesde("");
+                  setEtapaHasta("");
+                }}
+                className="mt-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted hover:text-foreground"
+              >
+                Quitar fechas
+              </button>
+            )}
+            {(etapaDesde || etapaHasta) && (
+              <>
+                <input type="hidden" name="etapaFechaDe" value={etapaFechaDe} />
+                <input type="hidden" name="etapaDesde" value={etapaDesde} />
+                <input type="hidden" name="etapaHasta" value={etapaHasta} />
+              </>
+            )}
           </div>
         )}
 

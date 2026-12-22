@@ -4,10 +4,13 @@ import { getWorkspaceId } from "@/lib/workspace";
 import { requireModule } from "@/lib/entitlements";
 import { noSePuedeUsar } from "@/lib/whatsapp/limite-plantilla";
 import { esEtapa } from "@/lib/leads/etapas";
+import { diaValido } from "@/lib/leads/meses";
 import { personasConChats } from "@/lib/agents";
 
-export default async function NewCampaignPage({ searchParams }: { searchParams: Promise<{ etapa?: string; asignado?: string }> }) {
-  const { etapa, asignado } = await searchParams;
+type DesdeLeads = { etapa?: string; asignado?: string; fechaDe?: string; desde?: string; hasta?: string };
+
+export default async function NewCampaignPage({ searchParams }: { searchParams: Promise<DesdeLeads> }) {
+  const { etapa, asignado, fechaDe, desde, hasta } = await searchParams;
   const supabase = await createClient();
   const workspaceId = await getWorkspaceId(supabase);
   await requireModule(supabase, workspaceId, "campaigns");
@@ -54,6 +57,11 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
           etapasIniciales={usaEtapas && esEtapa(etapa) ? [etapa] : []}
           asesores={asesores}
           asignadoInicial={asesores.some((a) => a.id === asignado) ? (asignado as string) : ""}
+          etapaFechaInicial={
+            usaEtapas && (diaValido(desde) || diaValido(hasta))
+              ? { de: esEtapa(fechaDe) ? fechaDe : "frio", desde: diaValido(desde), hasta: diaValido(hasta) }
+              : null
+          }
         />
       </div>
     </div>
