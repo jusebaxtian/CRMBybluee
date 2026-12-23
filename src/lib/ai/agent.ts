@@ -312,6 +312,7 @@ export async function historialDelChat(
     .select("direction, body, message_type, lectura_imagen, origen")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(HISTORY_LIMIT);
   return (data ?? [])
     .slice()
@@ -568,7 +569,11 @@ export async function maybeRespondWithAiAgent(
     .from("messages")
     .select("direction, body, message_type, wa_message_id")
     .eq("conversation_id", conversationId)
+    // Mismo orden que la revision de "masNuevo" de abajo: Meta a veces manda
+    // varios mensajes con la misma hora exacta y, sin desempate por id, cada
+    // respuesta creia que habia uno mas nuevo y ninguna salia (23 dic 2026).
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(HISTORY_LIMIT);
 
   const history = await historialDelChat(supabase, conversationId);
