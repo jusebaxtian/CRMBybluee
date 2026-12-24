@@ -383,70 +383,6 @@ export async function cargarLeadsPorDia(
   }));
 }
 
-// ---------------------------------------------------------------------------
-// Pendientes de responder
-// ---------------------------------------------------------------------------
-
-export type Pendiente = {
-  id: string;
-  nombre: string;
-  inicial: string;
-  contexto: string;
-  minutosEspera: number;
-  urgente: boolean;
-};
-
-export async function cargarPendientes(supabase: SupabaseClient, workspaceId: string, limite = 5): Promise<Pendiente[]> {
-  // Se reutiliza la funcion de la bandeja: ya devuelve el ultimo mensaje y
-  // filtra por espacio. Ordena por reciente; aqui se invierte para que los
-  // que llevan mas tiempo esperando vayan primero.
-  const { data } = await supabase.rpc("inbox_page", {
-    p_workspace_id: workspaceId,
-    p_limit: 200,
-    p_unread_only: false,
-  });
-
-  const filas = ((data ?? []) as {
-    conversation_id: string;
-    last_message_at: string;
-    last_body: string | null;
-    last_message_type: string | null;
-    last_direction: string | null;
-  }[]).filter((f) => f.last_direction === "in");
-
-  const ids = filas.map((f) => f.conversation_id);
-  if (ids.length === 0) return [];
-
-  const { data: contactos } = await supabase
-    .from("conversations")
-    .select("id, contacts(name, wa_id)")
-    .in("id", ids);
-
-  const nombrePor = new Map(
-    (contactos ?? []).map((c) => {
-      const ct = c.contacts as unknown as { name: string | null; wa_id: string } | null;
-      return [c.id as string, ct?.name?.trim() || ct?.wa_id || "—"];
-    })
-  );
-
-  const ahora = Date.now();
-  return filas
-    .map((f) => {
-      const minutos = Math.max(0, Math.floor((ahora - new Date(f.last_message_at).getTime()) / 60_000));
-      const nombre = nombrePor.get(f.conversation_id) ?? "—";
-      return {
-        id: f.conversation_id,
-        nombre,
-        inicial: nombre.charAt(0).toUpperCase(),
-        contexto: f.last_body ?? ETIQUETA_MEDIA[f.last_message_type ?? ""] ?? "Mensaje",
-        minutosEspera: minutos,
-        urgente: minutos >= 24 * 60,
-      };
-    })
-    .sort((a, b) => b.minutosEspera - a.minutosEspera)
-    .slice(0, limite);
-}
-
 const ETIQUETA_MEDIA: Record<string, string> = {
   image: "Foto",
   video: "Video",
@@ -493,7 +429,7 @@ export async function cargarResumen(supabase: SupabaseClient, workspaceId: strin
         .from("whatsapp_accounts")
         .select("id", { count: "exact", head: true })
         .eq("workspace_id", workspaceId)
-        .eq("status", "active"),
+        .eq("status", "connected"),
       supabase
         .from("ai_agents")
         .select("workspace_id", { count: "exact", head: true })

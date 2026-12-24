@@ -57,27 +57,27 @@ export function TarjetaReferidosCliente({
   return (
     <section
       aria-label="Invita a un amigo"
-      className="flex w-full flex-col gap-3 rounded-[13px] border border-dash-border bg-dash-card p-[16px] lg:w-[660px] lg:flex-row lg:items-center lg:gap-5"
+      className="flex w-full min-w-0 flex-auto flex-col justify-between gap-3 rounded-[13px] border border-dash-border bg-dash-card p-4 min-[641px]:gap-2 min-[641px]:py-2.5 min-[641px]:max-[1279px]:basis-0"
     >
-      <div className="flex items-start gap-2.5 lg:w-[42%] lg:shrink-0">
+      <div className="flex items-start gap-2.5 ">
         <span
           aria-hidden
-          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-dash-green-13 text-dash-green-text"
+          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-dash-green-13 text-dash-green-text min-[641px]:mt-0 min-[641px]:h-5 min-[641px]:w-5 min-[641px]:bg-transparent"
         >
           <Gift size={17} />
         </span>
         <div>
-          <p className="font-dash-display text-[14.5px] font-bold text-dash-text">
+          <p className="font-dash-display text-[14.5px] font-bold min-[641px]:text-[13.5px] min-[641px]:leading-5 text-dash-text">
             Invita a un amigo, gana 1 mes gratis
           </p>
-          <p className="mt-0.5 text-[12px] leading-snug text-dash-text-2">
-            Cuando tu amigo active su licencia con tu enlace, ganas un mes.
-            Hasta {TOPE_REFERIDOS} meses.
+          <p className={`mt-0.5 text-[12px] leading-snug text-dash-text-2 min-[641px]:mt-0 min-[641px]:text-[11.5px] ${enRevision > 0 ? "min-[641px]:hidden" : ""}`}>
+            <span className="min-[641px]:hidden">Cuando tu amigo active su licencia con tu enlace, ganas un mes.</span>
+            <span className="hidden min-[641px]:inline">Lo ganas cuando active su licencia.</span> Hasta {TOPE_REFERIDOS} meses.
           </p>
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+      <div className="flex min-w-0 flex-col gap-2.5 min-[641px]:gap-2">
         <div className="flex items-center gap-2">
           <input
             readOnly
@@ -106,9 +106,9 @@ export function TarjetaReferidosCliente({
           </a>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <div
-            className="flex items-center gap-1.5"
+            className="flex items-center gap-1"
             aria-label={`${ganados} de ${TOPE_REFERIDOS} meses ganados`}
           >
             {casillas.map((c, i) => (
@@ -123,12 +123,12 @@ export function TarjetaReferidosCliente({
                         ? "En revisión"
                         : "Disponible para ganar"
                 }
-                className={`flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-bold ${ESTILO[c]}`}
+                className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${ESTILO[c]}`}
               >
                 {c === "libre" ? i + 1 : c === "en_revision" ? "…" : "✓"}
               </span>
             ))}
-            <span className="ml-1 text-[12px] text-dash-text-2">
+            <span className="ml-1 whitespace-nowrap text-[12px] text-dash-text-2">
               {ganados} de {TOPE_REFERIDOS}
             </span>
           </div>
@@ -149,7 +149,7 @@ export function TarjetaReferidosCliente({
                     });
                 })
               }
-              className="rounded-[9px] bg-dash-green px-3 py-1.5 text-[12px] font-bold text-white disabled:opacity-60"
+              className="whitespace-nowrap rounded-[9px] bg-dash-green px-2.5 py-1.5 text-[11.5px] font-bold text-white disabled:opacity-60"
             >
               {pendiente ? "Aplicando…" : `Usar 1 mes gratis (${disponibles})`}
             </button>
@@ -157,7 +157,7 @@ export function TarjetaReferidosCliente({
         </div>
 
         {enRevision > 0 && (
-          <p className="text-[11.5px] text-dash-amber">
+          <p className="text-[11.5px] leading-snug text-dash-amber">
             {enRevision === 1
               ? "Un referido está"
               : `${enRevision} referidos están`}{" "}

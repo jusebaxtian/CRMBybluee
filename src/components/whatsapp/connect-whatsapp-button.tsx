@@ -33,26 +33,13 @@ function detectarEntorno(ua: string): "normal" | "embebido" | "movil" {
   return embebido ? "embebido" : movil ? "movil" : "normal";
 }
 
-export function ConnectWhatsAppButton({
-  label = "Conectar WhatsApp",
-  askLabel = false,
-  disabled = false,
-  className,
-  coexistencia = false,
-}: {
-  /** Ofrece elegir entre "número nuevo (API)" y "coexistencia". Sin esto, conecta como siempre. */
-  coexistencia?: boolean;
-  label?: string;
-  /** Sustituye el estilo del boton; el dashboard lo viste con su propio diseño. */
-  className?: string;
-  /** Show a "nombre de este canal" field (Ventas, Soporte…) before connecting — used once a workspace already has one number and is adding another. */
-  askLabel?: boolean;
-  disabled?: boolean;
-}) {
+/** Toda la conexion con Meta: la comparten el boton y la pantalla de bienvenida. */
+export function useConectarWhatsApp() {
   const router = useRouter();
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [sdkReady, setSdkReady] = useState(false);
+  const [sdkFallo, setSdkFallo] = useState(false);
   // Navegador embebido (abrir el CRM desde un enlace en WhatsApp, Instagram o
   // Facebook): no puede abrir la ventana emergente de Meta, asi que el
   // proceso "termina" en Meta pero nunca vuelve al CRM y no se guarda nada.
@@ -75,7 +62,6 @@ export function ConnectWhatsAppButton({
     }
   }
   const [channelLabel, setChannelLabel] = useState("");
-  const [paso, setPaso] = useState<"cerrado" | "elegir">("cerrado");
   const signupDataRef = useRef<SignupData | null>(null);
 
   useEffect(() => {
@@ -106,7 +92,6 @@ export function ConnectWhatsAppButton({
 
   function launchSignup(modo: Modo = "api") {
     if (!window.FB) return;
-    setPaso("cerrado");
     setStatus("connecting");
     setMessage(null);
     signupDataRef.current = null;
@@ -183,6 +168,23 @@ export function ConnectWhatsAppButton({
     );
   }
 
+  return {
+    status,
+    message,
+    sdkReady,
+    sdkFallo,
+    entorno,
+    copiado,
+    copiarEnlace,
+    channelLabel,
+    setChannelLabel,
+    launchSignup,
+    alListo: () => setSdkReady(true),
+    alFallar: () => setSdkFallo(true),
+  };
+}
+
+export function ScriptsDeMeta({ alListo, alFallar }: { alListo: () => void; alFallar: () => void }) {
   return (
     <>
       <Script
@@ -205,19 +207,21 @@ export function ConnectWhatsAppButton({
         id="facebook-jssdk"
         src="https://connect.facebook.net/es_LA/sdk.js"
         strategy="afterInteractive"
-        onReady={() => setSdkReady(true)}
+        onReady={alListo}
+        onError={alFallar}
       />
+    </>
+  );
+}
 
-      {askLabel && (
-        <input
-          type="text"
-          value={channelLabel}
-          onChange={(e) => setChannelLabel(e.target.value)}
-          placeholder="Nombre de este canal (ej: Ventas, Soporte)"
-          className="mt-4 w-full max-w-xs rounded-[9px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary"
-        />
-      )}
-
+/** Avisos de donde se puede conectar: dentro de otra app no funciona; en el celular, con cuidado. */
+export function AvisosDeEntorno({
+  entorno,
+  copiado,
+  copiarEnlace,
+}: Pick<ReturnType<typeof useConectarWhatsApp>, "entorno" | "copiado" | "copiarEnlace">) {
+  return (
+    <>
       {entorno === "embebido" && (
         <div className="mt-3 rounded-[10px] border border-warning/40 bg-warning/10 p-3 text-[13px] text-foreground">
           <p className="font-semibold text-warning">Abre esta página en tu navegador para conectar</p>
@@ -241,6 +245,45 @@ export function ConnectWhatsAppButton({
           número, conéctalo desde un computador.
         </p>
       )}
+    </>
+  );
+}
+
+export function ConnectWhatsAppButton({
+  label = "Conectar WhatsApp",
+  askLabel = false,
+  disabled = false,
+  className,
+  coexistencia = false,
+}: {
+  /** Ofrece elegir entre "número nuevo (API)" y "coexistencia". Sin esto, conecta como siempre. */
+  coexistencia?: boolean;
+  label?: React.ReactNode;
+  /** Sustituye el estilo del boton; el dashboard lo viste con su propio diseño. */
+  className?: string;
+  /** Show a "nombre de este canal" field (Ventas, Soporte…) before connecting — used once a workspace already has one number and is adding another. */
+  askLabel?: boolean;
+  disabled?: boolean;
+}) {
+  const { status, message, sdkReady, entorno, copiado, copiarEnlace, channelLabel, setChannelLabel, launchSignup, alListo, alFallar } =
+    useConectarWhatsApp();
+  const [paso, setPaso] = useState<"cerrado" | "elegir">("cerrado");
+
+  return (
+    <>
+      <ScriptsDeMeta alListo={alListo} alFallar={alFallar} />
+
+      {askLabel && (
+        <input
+          type="text"
+          value={channelLabel}
+          onChange={(e) => setChannelLabel(e.target.value)}
+          placeholder="Nombre de este canal (ej: Ventas, Soporte)"
+          className="mt-4 w-full max-w-xs rounded-[9px] border border-border bg-background px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary"
+        />
+      )}
+
+      <AvisosDeEntorno entorno={entorno} copiado={copiado} copiarEnlace={copiarEnlace} />
 
       <button
         type="button"
@@ -283,7 +326,10 @@ export function ConnectWhatsAppButton({
                 <div className="mt-4 flex flex-col gap-3">
                   <button
                     type="button"
-                    onClick={() => launchSignup("api")}
+                    onClick={() => {
+                      setPaso("cerrado");
+                      launchSignup("api");
+                    }}
                     className="rounded-[12px] border border-border p-4 text-left hover:border-primary hover:bg-surface-hover"
                   >
                     <p className="text-sm font-semibold">Número nuevo (solo API)</p>
@@ -293,7 +339,10 @@ export function ConnectWhatsAppButton({
                   </button>
                   <button
                     type="button"
-                    onClick={() => launchSignup("coexistencia")}
+                    onClick={() => {
+                      setPaso("cerrado");
+                      launchSignup("coexistencia");
+                    }}
                     className="rounded-[12px] border border-border p-4 text-left hover:border-primary hover:bg-surface-hover"
                   >
                     <p className="text-sm font-semibold">Coexistencia: mi número de la app WhatsApp Business</p>

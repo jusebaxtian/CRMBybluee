@@ -4,7 +4,7 @@ import { getWorkspaceId } from "@/lib/workspace";
 import { cargarKpis, type RangoFechas } from "@/lib/dashboard/datos";
 
 export const REJILLA_KPIS =
-  "grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 max-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))] max-[700px]:grid-cols-[minmax(0,1fr)]";
+  "grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 max-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))] max-[700px]:gap-3";
 
 function formatoTiempo(seg: number | null): string {
   if (seg === null) return "—";
@@ -39,10 +39,10 @@ function Tarjeta({
   pie: React.ReactNode;
 }) {
   return (
-    <article className="rounded-[13px] border border-dash-border bg-dash-card p-[18px]">
-      <p className="font-dash-ui text-[11.5px] font-semibold uppercase tracking-[.4px] text-dash-text-2">{etiqueta}</p>
-      <div className="mt-2 flex items-baseline gap-2">
-        <p className="font-dash-display text-[34px] font-bold leading-none tabular-nums text-dash-text">{cifra}</p>
+    <article className="rounded-[13px] border border-dash-border bg-dash-card p-[18px] max-[700px]:p-[14px]">
+      <p className="font-dash-ui text-[12.5px] font-medium text-dash-text-2">{etiqueta}</p>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <p className="font-dash-display text-[32px] max-[700px]:text-[27px] font-bold leading-none tabular-nums text-dash-text">{cifra}</p>
         {delta}
       </div>
       <p className="mt-2 font-dash-ui text-[12px] font-medium text-dash-text-3">{pie}</p>
@@ -50,7 +50,16 @@ function Tarjeta({
   );
 }
 
-export async function Kpis({ rango, etiquetaPeriodo }: { rango: RangoFechas; etiquetaPeriodo: string }) {
+export async function Kpis({
+  rango,
+  etiquetaPeriodo,
+  sinConexion = false,
+}: {
+  rango: RangoFechas;
+  etiquetaPeriodo: string;
+  /** Aun no hay ningun numero conectado: los pies no felicitan ni comparan. */
+  sinConexion?: boolean;
+}) {
   const supabase = await createClient();
   const workspaceId = await getWorkspaceId(supabase);
   if (!workspaceId) return null;
@@ -64,7 +73,7 @@ export async function Kpis({ rango, etiquetaPeriodo }: { rango: RangoFechas; eti
         etiqueta="No leídos"
         cifra={n(k.sinResponder)}
         pie={
-          k.sinResponder > 0 ? (
+          sinConexion ? "Sin datos todavía" : k.sinResponder > 0 ? (
             <Link href="/dashboard/inbox" className="text-dash-green-text hover:underline">
               Ver chats →
             </Link>
@@ -77,7 +86,7 @@ export async function Kpis({ rango, etiquetaPeriodo }: { rango: RangoFechas; eti
         etiqueta="Tiempo de respuesta (mediana)"
         cifra={formatoTiempo(k.tiempoRespuestaSeg)}
         pie={
-          k.deltaTiempoPct !== null ? (
+          sinConexion ? "Sin datos todavía" : k.deltaTiempoPct !== null ? (
             <Delta pct={k.deltaTiempoPct} mejorSiBaja sufijo={`que ${etiquetaPeriodo}`} />
           ) : (
             "Sin datos del periodo anterior"
@@ -91,7 +100,7 @@ export async function Kpis({ rango, etiquetaPeriodo }: { rango: RangoFechas; eti
         etiqueta="Pidieron no recibir marketing"
         cifra={n(k.sinMarketing)}
         pie={
-          k.sinMarketing > 0 ? (
+          sinConexion ? "Sin datos todavía" : k.sinMarketing > 0 ? (
             <Link href="/dashboard/contacts" className="text-dash-green-text hover:underline">
               Ver contactos →
             </Link>
@@ -104,7 +113,7 @@ export async function Kpis({ rango, etiquetaPeriodo }: { rango: RangoFechas; eti
         etiqueta="Mensajes enviados"
         cifra={n(k.mensajesEnviados)}
         delta={<Delta pct={k.deltaEnviadosPct} sufijo="" />}
-        pie={`vs. ${etiquetaPeriodo}`}
+        pie={sinConexion ? "Sin datos todavía" : `vs. ${etiquetaPeriodo}`}
       />
     </div>
   );

@@ -19,7 +19,7 @@ export function EsqueletoTarjeta({ alto = "min-h-[238px]" }: { alto?: string }) 
 
 export function EsqueletoKpis() {
   return (
-    <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 max-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))] max-[700px]:grid-cols-[minmax(0,1fr)]">
+    <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 max-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))] max-[700px]:gap-3">
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="rounded-[13px] border border-dash-border bg-dash-card p-[18px]">
           <Hueso className="h-3 w-24" />

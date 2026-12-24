@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Pencil } from "lucide-react";
+import { Link2, Pencil, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getWorkspaceId } from "@/lib/workspace";
 import { cargarConexiones, type ConexionApi } from "@/lib/dashboard/datos";
@@ -23,6 +23,12 @@ const CALIDAD: Record<NonNullable<ConexionApi["calidad"]>, { etiqueta: string; b
   baja: { etiqueta: "Baja", barras: 1, color: "bg-dash-red", texto: "text-dash-red" },
 };
 
+const ETIQUETA_CONECTAR = (
+  <>
+    <Link2 size={15} aria-hidden /> Conectar WhatsApp
+  </>
+);
+
 const REJILLA =
   "grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3 max-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))] max-[700px]:grid-cols-[minmax(0,1fr)]";
 
@@ -30,31 +36,8 @@ function Tarjeta({ c, soloLectura = false }: { c: ConexionApi; soloLectura?: boo
   const e = ESTADO[c.estado];
   const q = c.calidad ? CALIDAD[c.calidad] : null;
 
-  return (
-    <article className={`rounded-[13px] border bg-dash-card-nested p-4 ${e.borde}`} aria-label={`Número ${c.numero}`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className={`whitespace-nowrap font-dash-ui text-[10.5px] font-bold tracking-[.5px] ${e.texto}`}>● {e.etiqueta}</span>
-        {c.cuentaRevision !== null && (
-          <span
-            className={`whitespace-nowrap rounded-[20px] px-2 py-0.5 font-dash-ui text-[10.5px] font-semibold ${
-              c.cuentaRevision === "aprobada"
-                ? "bg-dash-green-13 text-dash-green-text"
-                : c.cuentaRevision === "rechazada"
-                  ? "bg-[rgba(248,113,113,0.13)] text-dash-red"
-                  : "bg-[rgba(234,179,8,0.13)] text-dash-amber"
-            }`}
-            title="Revisión de la cuenta de WhatsApp Business en Meta"
-          >
-            {c.cuentaRevision === "aprobada" ? "✅ Cuenta aprobada" : c.cuentaRevision === "rechazada" ? "❌ Cuenta rechazada" : "⏳ En revisión"}
-          </span>
-        )}
-      </div>
-
-      <p className="mt-2 font-dash-display text-[19px] font-bold tracking-[-.3px] text-dash-text">{c.numero}</p>
-      <p className="font-dash-ui text-[11.5px] text-dash-text-3">
-        {[c.etiqueta, c.nombreParaMostrar].filter(Boolean).join(" · ") || "Sin etiqueta"}
-      </p>
-
+  const detalles = (
+    <>
       <dl className="mt-[14px] flex flex-col gap-[9px] border-t border-dash-border-soft pt-[13px]">
         <div className="flex items-center justify-between">
           <dt className="font-dash-ui text-[11.5px] font-medium text-dash-text-2">Calidad</dt>
@@ -137,17 +120,74 @@ function Tarjeta({ c, soloLectura = false }: { c: ConexionApi; soloLectura?: boo
         Editar información de la API
       </Link>
       )}
+    </>
+  );
+  const nombre = [c.etiqueta, c.nombreParaMostrar].filter(Boolean).join(" · ") || "Sin etiqueta";
+
+  return (
+    <>
+    {/* Celular: una linea por numero; los datos completos se abren al tocar. */}
+    <details className={`group rounded-[13px] border bg-dash-card-nested min-[701px]:hidden ${e.borde}`}>
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${e.barra}`} />
+        <span className="min-w-0 flex-1">
+          <span className="block font-dash-display text-[16px] font-bold text-dash-text">{c.numero}</span>
+          <span className="block truncate font-dash-ui text-[11.5px] text-dash-text-2">
+            {c.etiqueta || c.nombreParaMostrar || "Sin etiqueta"}
+            {c.estado === "conectado" ? (q ? ` · Calidad ${q.etiqueta.toLowerCase()}` : "") : ` · ${c.estado === "bloqueado" ? "Bloqueado" : "En revisión"}`}
+          </span>
+        </span>
+        <span className="shrink-0 font-dash-ui text-[12px] font-semibold text-dash-green-text">
+          <span className="group-open:hidden">Ver detalles</span>
+          <span className="hidden group-open:inline">Ocultar</span>
+        </span>
+      </summary>
+      <div className="px-4 pb-4">
+        <p className="font-dash-ui text-[11.5px] text-dash-text-3">
+          {nombre}
+          {c.cuentaRevision !== null &&
+            ` · ${c.cuentaRevision === "aprobada" ? "Cuenta aprobada" : c.cuentaRevision === "rechazada" ? "Cuenta rechazada" : "Cuenta en revisión"}`}
+        </p>
+        {detalles}
+      </div>
+    </details>
+    <article className={`max-[700px]:hidden rounded-[13px] border bg-dash-card-nested p-4 ${e.borde}`} aria-label={`Número ${c.numero}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className={`whitespace-nowrap font-dash-ui text-[10.5px] font-bold tracking-[.5px] ${e.texto}`}>● {e.etiqueta}</span>
+        {c.cuentaRevision !== null && (
+          <span
+            className={`whitespace-nowrap rounded-[20px] px-2 py-0.5 font-dash-ui text-[10.5px] font-semibold ${
+              c.cuentaRevision === "aprobada"
+                ? "bg-dash-green-13 text-dash-green-text"
+                : c.cuentaRevision === "rechazada"
+                  ? "bg-[rgba(248,113,113,0.13)] text-dash-red"
+                  : "bg-[rgba(234,179,8,0.13)] text-dash-amber"
+            }`}
+            title="Revisión de la cuenta de WhatsApp Business en Meta"
+          >
+            {c.cuentaRevision === "aprobada" ? "✅ Cuenta aprobada" : c.cuentaRevision === "rechazada" ? "❌ Cuenta rechazada" : "⏳ En revisión"}
+          </span>
+        )}
+      </div>
+
+      <p className="mt-2 font-dash-display text-[19px] font-bold tracking-[-.3px] text-dash-text">{c.numero}</p>
+      <p className="font-dash-ui text-[11.5px] text-dash-text-3">
+        {nombre}
+      </p>
+
+      {detalles}
     </article>
+    </>
   );
 }
 
-function SlotVacio({ n, plan, coexistencia, tutorial }: { n: number; plan: string; coexistencia: boolean; tutorial: TutorialDeConexion | null }) {
+function SlotVacio({ id, n, plan, coexistencia, tutorial }: { id?: string; n: number; plan: string; coexistencia: boolean; tutorial: TutorialDeConexion | null }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-[10px] rounded-[13px] border border-dashed border-[rgba(27,168,74,0.35)] bg-[rgba(27,168,74,0.04)] p-4 text-center">
-      <span aria-hidden className="text-[22px]">➕</span>
+    <div id={id} className="flex scroll-mt-20 flex-col items-center justify-center gap-[10px] rounded-[13px] border border-dashed border-[rgba(27,168,74,0.35)] bg-[rgba(27,168,74,0.04)] p-4 text-center">
+      <Plus size={22} aria-hidden className="text-dash-green-text" />
       <p className="font-dash-ui text-[13px] font-semibold text-dash-text">Espacio {n} disponible</p>
       <p className="font-dash-ui text-[11.5px] leading-[1.45] text-dash-text-3">{plan}</p>
-      <ConnectWhatsAppButton label="💬 Conectar WhatsApp" askLabel coexistencia={coexistencia} className={BOTON_PRIMARIO} />
+      <ConnectWhatsAppButton label={ETIQUETA_CONECTAR} askLabel coexistencia={coexistencia} className={BOTON_PRIMARIO} />
       <EnlaceTutorialConexion tutorial={tutorial} />
     </div>
   );
@@ -173,25 +213,26 @@ export async function Conexiones({ soloLectura = false }: { soloLectura?: boolea
   if (conexiones.length === 0 && soloLectura) return null;
   if (conexiones.length === 0) {
     return (
-      <section aria-label="Conexiones de WhatsApp API" className={`${contenedor} flex flex-wrap items-center gap-[18px]`}>
-        <span aria-hidden className="text-[30px]">🔴</span>
-        {/* En movil el texto ocupa la fila y el boton pasa abajo a todo el ancho. */}
-        <div className="min-w-[220px] flex-1 basis-[260px]">
-          <h2 className="font-dash-display text-[17px] font-bold tracking-[-.2px] text-dash-text">Aún no tienes ninguna API conectada</h2>
-          <p className="mt-1 font-dash-ui text-[12.5px] leading-[1.5] text-[var(--muted)]">
-            Conecta tu número de WhatsApp Business para enviar y recibir mensajes. {textoPlan}.
+      <section
+        aria-label="Conectar WhatsApp"
+        className="flex flex-col gap-4 rounded-[15px] border-2 border-dash-green bg-dash-green-13 p-[18px] min-[641px]:flex-row min-[641px]:items-center min-[641px]:justify-between min-[641px]:gap-6 min-[641px]:p-6"
+      >
+        <div className="min-w-0">
+          <h2 className="font-dash-display text-[20px] font-bold leading-tight tracking-[-.3px] text-dash-text min-[641px]:text-[23px]">
+            Conecta tu WhatsApp para recibir clientes
+          </h2>
+          <p className="mt-1.5 font-dash-ui text-[13.5px] leading-[1.5] text-dash-text">
+            Hasta conectarlo no entran mensajes al CRM. {textoPlan}.
           </p>
         </div>
-        <ConnectWhatsAppButton
-          label="💬 Conectar WhatsApp"
-          coexistencia={coexistencia}
-          className="w-full flex-none rounded-[12px] bg-dash-green px-[22px] py-[14px] font-dash-ui text-[14px] font-bold text-dash-on-green transition-colors duration-150 hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto"
-        />
-        {tutorial && (
-          <div className="flex w-full justify-center sm:justify-end">
-            <EnlaceTutorialConexion tutorial={tutorial} />
-          </div>
-        )}
+        <div className="flex flex-col items-center gap-3 min-[641px]:max-w-[320px] min-[641px]:shrink-0">
+          <ConnectWhatsAppButton
+            label={ETIQUETA_CONECTAR}
+            coexistencia={coexistencia}
+            className="flex w-full items-center justify-center gap-2 rounded-[12px] bg-dash-green px-[26px] py-[15px] font-dash-ui text-[15px] font-bold text-dash-on-green transition-colors duration-150 hover:bg-[var(--primary-hover)] disabled:opacity-50"
+          />
+          <EnlaceTutorialConexion tutorial={tutorial} texto="Mira cómo conectar tu número" />
+        </div>
       </section>
     );
   }
@@ -201,7 +242,6 @@ export async function Conexiones({ soloLectura = false }: { soloLectura?: boolea
   return (
     <section aria-label="Conexiones de WhatsApp API" className={contenedor}>
       <header className="mb-4 flex flex-wrap items-center gap-3">
-        <span aria-hidden className="text-[20px]">💬</span>
         <div className="min-w-0 flex-1">
           <h2 className="font-dash-display text-[17px] font-bold tracking-[-.2px] text-dash-text">Conexiones de WhatsApp API</h2>
           <p className="font-dash-ui text-[12px] text-dash-text-2">
@@ -223,7 +263,7 @@ export async function Conexiones({ soloLectura = false }: { soloLectura?: boolea
           <Tarjeta key={c.id} c={c} soloLectura={soloLectura} />
         ))}
         {!soloLectura && Array.from({ length: libres }, (_, i) => (
-          <SlotVacio key={`libre-${i}`} n={conexiones.length + i + 1} plan={textoPlan} coexistencia={coexistencia} tutorial={tutorial} />
+          <SlotVacio key={`libre-${i}`} id={i === 0 ? "espacio-libre" : undefined} n={conexiones.length + i + 1} plan={textoPlan} coexistencia={coexistencia} tutorial={tutorial} />
         ))}
       </div>
     </section>

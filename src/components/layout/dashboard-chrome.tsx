@@ -40,6 +40,8 @@ export function DashboardChrome({
   userEmail,
   notifications,
   tutorialesDestacados = [],
+  sinConexion = false,
+  enBienvenida = false,
   workspaceId = null,
   planId = null,
   workspaceStatus = null,
@@ -66,6 +68,10 @@ export function DashboardChrome({
   userEmail: string;
   notifications: Notification[];
   tutorialesDestacados?: Tutorial[];
+  /** Ningun numero de WhatsApp conectado y esta persona puede conectarlo. */
+  sinConexion?: boolean;
+  /** La pantalla "¿Qué WhatsApp vas a conectar?" esta pendiente: los videos esperan. */
+  enBienvenida?: boolean;
   workspaceId?: string | null;
   planId?: string | null;
   workspaceStatus?: string | null;
@@ -128,13 +134,14 @@ export function DashboardChrome({
           unreadMessagesCount={unreadMessagesCount}
           supportWhatsappNumber={supportWhatsappNumber}
           supportWhatsappMessage={supportWhatsappMessage}
+          sinConexion={sinConexion}
           onNavigate={() => setMobileNavOpen(false)}
         />
       </div>
 
       <div className="flex min-h-screen w-full flex-1 flex-col overflow-x-hidden">
         {avisos.length > 0 && <AvisoPantalla avisos={avisos} />}
-        {!isImpersonating && avisos.length === 0 && <BienvenidaTutoriales destacados={tutorialesDestacados} />}
+        {!isImpersonating && !enBienvenida && avisos.length === 0 && <BienvenidaTutoriales destacados={tutorialesDestacados} />}
         {banner}
         <Topbar
           workspaceName={workspaceName}
@@ -152,6 +159,7 @@ export function DashboardChrome({
           billingLocked={billingLocked}
           enabledModules={enabledModules}
           unreadMessagesCount={unreadMessagesCount}
+          sinConexion={sinConexion}
         />
       </div>
     </div>

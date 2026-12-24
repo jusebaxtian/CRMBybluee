@@ -11,6 +11,7 @@ import { BROMA_INOCENTES, esDiaDeInocentes } from "@/lib/temporadas/temporadas";
 import { RegaloNavidad } from "@/components/layout/regalo-navidad";
 import { enVentanaDeAgenda } from "@/lib/temporadas/asesoria-navidad";
 import { cuentaElegibleNavidad, reservaNavidadDe } from "@/lib/temporadas/asesoria-navidad-servidor";
+import { COOKIE_EXPLORAR, faltaConectar } from "@/lib/whatsapp/sin-conexion";
 
 export default async function DashboardLayout({
   children,
@@ -237,6 +238,12 @@ export default async function DashboardLayout({
     regaloNavidad = elegible && !(await reservaNavidadDe(supabase, workspaceId));
   }
 
+  // Sin ningun numero conectado: boton de conectar en el menu y, hasta que
+  // elija "Explorar sin conectar", la pantalla de bienvenida (24 dic 2026).
+  const sinConexion = await faltaConectar(supabase, workspaceId, workspaceRole);
+  const enBienvenida =
+    sinConexion && !isImpersonating && (await cookies()).get(COOKIE_EXPLORAR)?.value !== workspaceId;
+
   // Menu lateral encogido: se recuerda en una cookie para pintarlo igual desde el servidor.
   const menuEncogido = (await cookies()).get("menu_encogido")?.value === "1";
 
@@ -258,6 +265,8 @@ export default async function DashboardLayout({
       userEmail={user.email ?? ""}
       notifications={notificationsWithRead}
       tutorialesDestacados={tutorialesDestacados ?? []}
+      sinConexion={sinConexion}
+      enBienvenida={enBienvenida}
       workspaceId={workspaceId}
       planId={workspace?.plan_id ?? null}
       workspaceStatus={workspace?.status ?? null}

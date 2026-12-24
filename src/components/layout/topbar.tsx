@@ -49,19 +49,19 @@ export function Topbar({
           {/* La etiqueta de temporada va junto al titulo: aqui se ve en PC, tablet y celular
               (en el menu lateral se montaba sobre la marca). */}
           <div className="flex items-center gap-2">
-            <h1 className="text-base font-semibold text-foreground sm:text-lg">Dashboard</h1>
+            <h1 className="sr-only text-base font-semibold text-foreground sm:not-sr-only sm:text-lg">Dashboard</h1>
             <EtiquetaDeTemporada />
           </div>
           <p className="hidden text-xs text-muted sm:block">Resumen general de tu cuenta</p>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3">
         <CentroDeNotificaciones />
         <NotificationBell notifications={notifications} />
 
         <div className="group relative">
-          <div className="flex cursor-default items-center gap-2 rounded-lg border border-border px-3 py-1.5">
+          <div className="flex cursor-default items-center gap-2 rounded-lg border border-border px-2 py-1.5 sm:px-3">
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-xs font-semibold text-white">
               {workspaceName.charAt(0).toUpperCase()}
             </div>

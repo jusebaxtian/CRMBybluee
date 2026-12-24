@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   MessageSquare,
@@ -15,6 +14,7 @@ import {
   CreditCard,
   Lock,
   LifeBuoy,
+  Link2,
   CalendarDays,
   PlaySquare,
   Sparkles,
@@ -28,6 +28,7 @@ import { LogoMascota } from "@/components/marketing/logo-mascota";
 // omitting moduleKey means always available once built.
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, built: true, moduleKey: null },
+  { href: "/dashboard/tutoriales", label: "Capacitaciones", icon: PlaySquare, built: true, moduleKey: null },
   { href: "/dashboard/inbox", label: "Conversaciones", icon: MessageSquare, built: true, moduleKey: "inbox" },
   { href: "/dashboard/contacts", label: "Contactos", icon: Users, built: true, moduleKey: "contacts" },
   { href: "/dashboard/campaigns", label: "Campañas", icon: Megaphone, built: true, moduleKey: "campaigns" },
@@ -36,7 +37,6 @@ const navItems = [
   { href: "/dashboard/agenda", label: "Agenda", icon: CalendarDays, built: true, moduleKey: null },
   { href: "/dashboard/reports", label: "Reportes", icon: BarChart3, built: true, moduleKey: "reports" },
   { href: "/dashboard/settings", label: "Configuración", icon: Settings, built: true, moduleKey: "settings" },
-  { href: "/dashboard/tutoriales", label: "Capacitaciones", icon: PlaySquare, built: true, moduleKey: null },
 ];
 
 // Lo que ve un vendedor (0160): Conversaciones, Dashboard, Contactos y Agenda, y
@@ -58,6 +58,7 @@ export function Sidebar({
   unreadMessagesCount = 0,
   supportWhatsappNumber,
   supportWhatsappMessage,
+  sinConexion = false,
   onNavigate,
 }: {
   workspaceName: string;
@@ -78,13 +79,14 @@ export function Sidebar({
   unreadMessagesCount?: number;
   supportWhatsappNumber?: string | null;
   supportWhatsappMessage?: string | null;
+  /** Ningun numero conectado y esta persona puede conectarlo: boton grande arriba del menu. */
+  sinConexion?: boolean;
   onNavigate?: () => void;
 }) {
   const supportHref = supportWhatsappNumber
     ? `https://wa.me/${supportWhatsappNumber}?text=${encodeURIComponent(supportWhatsappMessage ?? "")}`
     : null;
   const pathname = usePathname();
-  const tutorialesVisitados = useTutorialesVisitados(pathname);
   const e = encogido;
   // Lo que se esconde al encoger (solo en lg).
   const soloAbierto = e ? "lg:hidden" : "";
@@ -96,7 +98,7 @@ export function Sidebar({
   return (
     <aside
       className={`flex h-screen w-[232px] shrink-0 flex-col gap-[22px] overflow-y-auto overflow-x-hidden border-r border-border bg-surface px-[14px] py-5 font-dash-ui transition-[width,padding] duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${
-        e ? "lg:w-[84px] lg:px-2" : ""
+        e ? "lg:w-[84px] lg:px-2 lg:[scrollbar-width:none]" : ""
       }`}
     >
       {/* Marca */}
@@ -128,6 +130,18 @@ export function Sidebar({
 
       {/* Navegacion */}
       <nav aria-label="Secciones" className={`flex flex-col gap-[2px] ${e ? "lg:gap-1" : ""}`}>
+        {sinConexion && !billingLocked && (
+          <Link
+            href="/dashboard?conectar=1"
+            prefetch={false}
+            onClick={onNavigate}
+            title={e ? "Conectar WhatsApp" : undefined}
+            className={`mb-2 flex items-center gap-[11px] rounded-[10px] bg-dash-green px-3 py-[12px] text-[13.5px] font-bold text-dash-on-green transition-colors duration-150 hover:bg-[var(--primary-hover)] ${filaEncogida}`}
+          >
+            <Link2 size={16} aria-hidden className={`shrink-0 ${iconoEncogido}`} />
+            <span className={nombreEncogido}>Conectar{e ? <span className="lg:hidden"> WhatsApp</span> : " WhatsApp"}</span>
+          </Link>
+        )}
         {navItems
           .filter((item) => !(sinFacturacion && item.href === "/dashboard/billing"))
           .filter((item) =>
@@ -139,23 +153,23 @@ export function Sidebar({
             const locked = built && moduleKey !== null && !enabledModules.includes(moduleKey);
             const ready = built && !locked;
             const active = ready && (href === "/dashboard" ? pathname === href : pathname.startsWith(href));
-            // Tutoriales va resaltado en verde hasta que lo abren por primera vez.
+            // Capacitaciones va siempre en morado, para que se vea (24 dic 2026).
             const tutoriales = href === "/dashboard/tutoriales";
             const conteo = href === "/dashboard/inbox" && ready ? unreadMessagesCount : 0;
             const content = (
               <span
                 className={`relative flex items-center gap-[11px] rounded-[9px] px-3 py-[10px] text-[13.5px] transition-all duration-200 ${filaEncogida} ${
-                  active
-                    ? "bg-dash-green-13 font-semibold text-success"
-                    : tutoriales && !tutorialesVisitados
-                      ? "mt-1 border border-primary/50 bg-primary/10 font-semibold text-success hover:bg-primary/15"
+                  tutoriales
+                    ? `my-1 border border-[#8b5cf6] font-bold text-[#ddd0ff] ${active ? "bg-[#3d2a78]" : "bg-[#2a1d52] hover:bg-[#33245f]"}`
+                    : active
+                      ? "bg-dash-green-13 font-semibold text-success"
                       : ready
                         ? "font-medium text-muted hover:bg-[rgba(255,255,255,0.04)] hover:text-foreground"
                         : "cursor-default font-medium text-muted/40"
                 }`}
               >
                 <span aria-hidden className={`relative flex w-[18px] justify-center ${ready ? "" : "opacity-60"} ${e ? "lg:w-auto" : ""}`}>
-                  <Icon size={15} className={iconoEncogido} />
+                  <Icon size={15} className={`${iconoEncogido} ${tutoriales ? "text-[#b79bff]" : ""}`} />
                   {e && conteo > 0 && (
                     <span className="absolute -right-[12px] -top-[7px] hidden min-w-[17px] rounded-[20px] bg-primary px-[4px] text-center text-[9.5px] font-bold leading-[15px] text-white lg:block">
                       {conteo > 99 ? "99+" : conteo}
@@ -170,9 +184,6 @@ export function Sidebar({
                   >
                     {conteo > 99 ? "99+" : conteo}
                   </span>
-                )}
-                {tutoriales && !tutorialesVisitados && (
-                  <span className={`ml-auto rounded-[20px] bg-primary px-[7px] py-px text-[10px] font-bold text-white ${soloAbierto}`}>NUEVO</span>
                 )}
                 {!built && (
                   <span className={`ml-auto rounded-[20px] border border-border px-[7px] py-px text-[10px] font-semibold text-muted ${soloAbierto}`}>
@@ -304,24 +315,4 @@ export function Sidebar({
       </div>
     </aside>
   );
-}
-
-const CLAVE_TUTORIALES = "bybluee:tutoriales-visitados";
-
-/** true una vez que el navegador abrio /dashboard/tutoriales alguna vez (se recuerda en localStorage). */
-function useTutorialesVisitados(pathname: string): boolean {
-  const [visitados, setVisitados] = useState(true);
-  useEffect(() => {
-    try {
-      if (pathname.startsWith("/dashboard/tutoriales")) {
-        localStorage.setItem(CLAVE_TUTORIALES, "1");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setVisitados(true);
-      } else {
-
-        setVisitados(localStorage.getItem(CLAVE_TUTORIALES) === "1");
-      }
-    } catch {}
-  }, [pathname]);
-  return visitados;
 }

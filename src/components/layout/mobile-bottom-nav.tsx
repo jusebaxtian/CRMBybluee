@@ -1,8 +1,9 @@
 "use client";
 
+import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, MessageSquare, Users, MoreHorizontal } from "lucide-react";
+import { LayoutDashboard, Link2, MessageSquare, Users, MoreHorizontal } from "lucide-react";
 
 const items = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, moduleKey: null },
@@ -17,12 +18,15 @@ export function MobileBottomNav({
   billingLocked = false,
   enabledModules = [],
   unreadMessagesCount = 0,
+  sinConexion = false,
 }: {
   workspaceRole?: string | null;
   esVendedor?: boolean;
   billingLocked?: boolean;
   enabledModules?: string[];
   unreadMessagesCount?: number;
+  /** Ningun numero conectado: boton verde "Conectar" en el centro. */
+  sinConexion?: boolean;
 }) {
   const pathname = usePathname();
 
@@ -42,7 +46,7 @@ export function MobileBottomNav({
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 flex h-14 items-stretch border-t border-border bg-surface lg:hidden">
-      {visibleItems.map(({ href, label, icon: Icon, moduleKey }) => {
+      {visibleItems.map(({ href, label, icon: Icon, moduleKey }, i) => {
         const locked = moduleKey !== null && !enabledModules.includes(moduleKey);
         const active = href === "/dashboard" ? pathname === href : pathname.startsWith(href);
 
@@ -68,14 +72,31 @@ export function MobileBottomNav({
           </span>
         );
 
-        return locked ? (
-          <div key={href} className="flex flex-1">
+        const boton = locked ? (
+          <div className="flex flex-1">
             {content}
           </div>
         ) : (
-          <Link key={href} href={href} prefetch={false} className="flex flex-1">
+          <Link href={href} prefetch={false} className="flex flex-1">
             {content}
           </Link>
+        );
+        return (
+          <Fragment key={href}>
+            {sinConexion && !billingLocked && i === Math.floor(visibleItems.length / 2) && (
+              <Link
+                href="/dashboard?conectar=1"
+                prefetch={false}
+                className="relative flex flex-1 flex-col items-center justify-end pb-[7px] text-[10px] font-bold text-dash-green-text"
+              >
+                <span className="absolute -top-5 flex h-[46px] w-[46px] items-center justify-center rounded-full border-4 border-surface bg-dash-green text-dash-on-green">
+                  <Link2 size={20} aria-hidden />
+                </span>
+                Conectar
+              </Link>
+            )}
+            {boton}
+          </Fragment>
         );
       })}
     </nav>

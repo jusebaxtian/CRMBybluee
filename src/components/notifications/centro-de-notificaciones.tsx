@@ -57,7 +57,11 @@ export function CentroDeNotificaciones() {
         {activas ? (
           <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-success" />
         ) : (
-          <span>{etiquetaDelBoton(estado)}</span>
+          <>
+            {/* En el celular solo "Avisos": el texto completo se montaba sobre la etiqueta de temporada. */}
+            <span className="sm:hidden">Avisos</span>
+            <span className="hidden sm:inline">{etiquetaDelBoton(estado)}</span>
+          </>
         )}
       </button>
 
