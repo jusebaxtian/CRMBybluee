@@ -1,6 +1,8 @@
 import { BadgeCheck, ExternalLink, Gauge, MessageSquareOff, Snowflake } from "lucide-react";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { ConnectWhatsAppButton } from "@/components/whatsapp/connect-whatsapp-button";
+import { EnlaceTutorialConexion } from "@/components/tutoriales/enlace-tutorial-conexion";
+import type { TutorialDeConexion } from "@/lib/tutoriales/conexion";
 import { DisconnectWhatsAppButton } from "@/components/whatsapp/disconnect-whatsapp-button";
 import { RenameWhatsAppAccount } from "@/components/whatsapp/rename-whatsapp-account";
 import { BusinessProfileEditor } from "@/components/whatsapp/business-profile-editor";
@@ -161,12 +163,15 @@ export function WhatsAppApiPanel({
   phoneStatuses,
   maxNumbers,
   coexistencia = false,
+  tutorial = null,
 }: {
   accounts: WhatsAppAccount[];
   phoneStatuses: Record<string, PhoneNumberStatus | null>;
   maxNumbers: number;
   /** Ofrece conectar tambien en coexistencia (numero que sigue en la app WhatsApp Business). */
   coexistencia?: boolean;
+  /** Video "como conectar tu numero" elegido en Admin > Tutoriales (0213). */
+  tutorial?: TutorialDeConexion | null;
 }) {
   const activeCount = accounts.filter((a) => a.status !== "frozen").length;
   const atLimit = activeCount >= maxNumbers;
@@ -212,8 +217,9 @@ export function WhatsAppApiPanel({
           </li>
         </ol>
 
-        <div className="mt-5 flex justify-center">
+        <div className="mt-5 flex flex-col items-center gap-3">
           <ConnectWhatsAppButton coexistencia={coexistencia} />
+          <EnlaceTutorialConexion tutorial={tutorial} />
         </div>
       </div>
     );
@@ -242,7 +248,10 @@ export function WhatsAppApiPanel({
             para conectar más.
           </p>
         ) : (
-          <ConnectWhatsAppButton label="Conectar otro número" askLabel coexistencia={coexistencia} />
+          <div className="flex flex-col items-start gap-3">
+            <ConnectWhatsAppButton label="Conectar otro número" askLabel coexistencia={coexistencia} />
+            <EnlaceTutorialConexion tutorial={tutorial} />
+          </div>
         )}
       </div>
     </div>

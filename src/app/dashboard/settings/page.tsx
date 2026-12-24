@@ -1,3 +1,4 @@
+import { tutorialDeConexion } from "@/lib/tutoriales/conexion";
 import { coexistenciaPermitidaPara } from "@/lib/whatsapp/coexistencia";
 import { HorarioSilencio } from "@/components/settings/horario-silencio";
 import { SaludoPendiente } from "@/components/settings/saludo-pendiente";
@@ -143,7 +144,7 @@ export default async function SettingsPage() {
           texto: (silencio?.saludo_pendiente_texto as string | null | undefined) ?? "",
         }}
       />
-      <WhatsAppApiPanel accounts={accounts} phoneStatuses={phoneStatuses} maxNumbers={maxWhatsappNumbers} coexistencia={coexistenciaPermitidaPara(workspaceId)} />
+      <WhatsAppApiPanel accounts={accounts} phoneStatuses={phoneStatuses} maxNumbers={maxWhatsappNumbers} coexistencia={coexistenciaPermitidaPara(workspaceId)} tutorial={await tutorialDeConexion(supabase)} />
       {accounts
         .filter((a) => a.status !== "frozen")
         .map((a) => (

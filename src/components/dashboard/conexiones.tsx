@@ -5,6 +5,8 @@ import { getWorkspaceId } from "@/lib/workspace";
 import { cargarConexiones, type ConexionApi } from "@/lib/dashboard/datos";
 import { ConnectWhatsAppButton } from "@/components/whatsapp/connect-whatsapp-button";
 import { coexistenciaPermitidaPara } from "@/lib/whatsapp/coexistencia";
+import { tutorialDeConexion, type TutorialDeConexion } from "@/lib/tutoriales/conexion";
+import { EnlaceTutorialConexion } from "@/components/tutoriales/enlace-tutorial-conexion";
 
 const BOTON_PRIMARIO =
   "inline-flex items-center gap-1.5 rounded-[10px] bg-dash-green px-4 py-[10px] font-dash-ui text-[12.5px] font-bold text-dash-on-green transition-colors duration-150 hover:bg-[var(--primary-hover)] disabled:opacity-50";
@@ -139,13 +141,14 @@ function Tarjeta({ c, soloLectura = false }: { c: ConexionApi; soloLectura?: boo
   );
 }
 
-function SlotVacio({ n, plan, coexistencia }: { n: number; plan: string; coexistencia: boolean }) {
+function SlotVacio({ n, plan, coexistencia, tutorial }: { n: number; plan: string; coexistencia: boolean; tutorial: TutorialDeConexion | null }) {
   return (
     <div className="flex flex-col items-center justify-center gap-[10px] rounded-[13px] border border-dashed border-[rgba(27,168,74,0.35)] bg-[rgba(27,168,74,0.04)] p-4 text-center">
       <span aria-hidden className="text-[22px]">➕</span>
       <p className="font-dash-ui text-[13px] font-semibold text-dash-text">Espacio {n} disponible</p>
       <p className="font-dash-ui text-[11.5px] leading-[1.45] text-dash-text-3">{plan}</p>
       <ConnectWhatsAppButton label="💬 Conectar WhatsApp" askLabel coexistencia={coexistencia} className={BOTON_PRIMARIO} />
+      <EnlaceTutorialConexion tutorial={tutorial} />
     </div>
   );
 }
@@ -162,6 +165,7 @@ export async function Conexiones({ soloLectura = false }: { soloLectura?: boolea
   const textoPlan = `Tu plan ${nombrePlan} permite hasta ${maxPermitidoPlan} ${maxPermitidoPlan === 1 ? "número" : "números"}`;
 
   const coexistencia = coexistenciaPermitidaPara(workspaceId);
+  const tutorial = soloLectura ? null : await tutorialDeConexion(supabase);
 
   const contenedor =
     "rounded-[15px] border border-dash-green-20 bg-[linear-gradient(180deg,var(--dash-green-7),rgba(27,168,74,0.02))] p-5";
@@ -183,6 +187,11 @@ export async function Conexiones({ soloLectura = false }: { soloLectura?: boolea
           coexistencia={coexistencia}
           className="w-full flex-none rounded-[12px] bg-dash-green px-[22px] py-[14px] font-dash-ui text-[14px] font-bold text-dash-on-green transition-colors duration-150 hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto"
         />
+        {tutorial && (
+          <div className="flex w-full justify-center sm:justify-end">
+            <EnlaceTutorialConexion tutorial={tutorial} />
+          </div>
+        )}
       </section>
     );
   }
@@ -214,7 +223,7 @@ export async function Conexiones({ soloLectura = false }: { soloLectura?: boolea
           <Tarjeta key={c.id} c={c} soloLectura={soloLectura} />
         ))}
         {!soloLectura && Array.from({ length: libres }, (_, i) => (
-          <SlotVacio key={`libre-${i}`} n={conexiones.length + i + 1} plan={textoPlan} coexistencia={coexistencia} />
+          <SlotVacio key={`libre-${i}`} n={conexiones.length + i + 1} plan={textoPlan} coexistencia={coexistencia} tutorial={tutorial} />
         ))}
       </div>
     </section>

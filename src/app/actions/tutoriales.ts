@@ -14,13 +14,28 @@ function leer(formData: FormData) {
   const orden = Number(formData.get("orden") ?? 0) || 0;
   const cursoId = String(formData.get("cursoId") ?? "") || null;
   const enBienvenida = formData.get("enBienvenida") === "on";
+  const paraConectar = formData.get("paraConectar") === "on";
   if (!titulo) return { error: "Escribe el título." };
   if (!/^https?:\/\//.test(url)) return { error: "La URL debe empezar por http:// o https://" };
   if (!MODULOS_TUTORIAL.some((m) => m.value === modulo)) return { error: "Módulo no válido." };
   if (enBienvenida && cursoId) {
     return { error: "Las lecciones de un curso de pago no pueden ir en la ventana de bienvenida: el cliente nuevo no las puede ver." };
   }
-  return { datos: { titulo, descripcion, url, modulo, duracion, orden, curso_id: cursoId, en_bienvenida: enBienvenida } };
+  if (paraConectar && cursoId) {
+    return { error: "El video de \"cómo conectar\" no puede ser una lección de un curso de pago: el cliente no la podría ver." };
+  }
+  return {
+    datos: { titulo, descripcion, url, modulo, duracion, orden, curso_id: cursoId, en_bienvenida: enBienvenida, para_conectar: paraConectar },
+  };
+}
+
+/** Solo una capacitacion sale junto a "Conectar WhatsApp" (0213): al marcar una se desmarca la anterior. */
+async function liberarParaConectar(supabase: Awaited<ReturnType<typeof createClient>>, quiere: boolean, idActual: string | null) {
+  if (!quiere) return null;
+  let consulta = supabase.from("tutoriales").update({ para_conectar: false }).eq("para_conectar", true);
+  if (idActual) consulta = consulta.neq("id", idActual);
+  const { error } = await consulta;
+  return error ? error.message : null;
 }
 
 /** La ventana de bienvenida muestra maximo 3 videos. */
@@ -48,6 +63,8 @@ export async function crearTutorial(_prev: unknown, formData: FormData) {
   if ("error" in r) return { error: r.error };
   const sinCupo = await cupoDeBienvenida(supabase, r.datos.en_bienvenida, null);
   if (sinCupo) return { error: sinCupo };
+  const errLiberar = await liberarParaConectar(supabase, r.datos.para_conectar, null);
+  if (errLiberar) return { error: errLiberar };
   const { error } = await supabase.from("tutoriales").insert(r.datos);
   if (error) return { error: error.message };
   revalidatePath("/admin/tutoriales");
@@ -64,6 +81,8 @@ export async function actualizarTutorial(id: string, _prev: unknown, formData: F
   const activo = formData.get("activo") === "on";
   const sinCupo = await cupoDeBienvenida(supabase, r.datos.en_bienvenida, id);
   if (sinCupo) return { error: sinCupo };
+  const errLiberar = await liberarParaConectar(supabase, r.datos.para_conectar, id);
+  if (errLiberar) return { error: errLiberar };
   const { error } = await supabase.from("tutoriales").update({ ...r.datos, activo }).eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/admin/tutoriales");

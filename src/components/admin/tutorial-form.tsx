@@ -19,6 +19,7 @@ export type TutorialAdmin = {
   orden: number;
   activo: boolean;
   en_bienvenida?: boolean;
+  para_conectar?: boolean;
 };
 
 const INPUT =
@@ -79,6 +80,13 @@ function Campos({ t, cursos }: { t?: TutorialAdmin; cursos: CursoOpcion[] }) {
         <span>
           <span className="font-medium text-foreground">Mostrar en la ventana de bienvenida</span> — el aviso que ve el cliente al
           entrar por primera vez. Máximo 3 videos, solo capacitaciones incluidas (no lecciones de curso).
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-sm text-muted">
+        <input type="checkbox" name="paraConectar" defaultChecked={t?.para_conectar ?? false} className="mt-0.5" />
+        <span>
+          <span className="font-medium text-foreground">Mostrar junto al botón &quot;Conectar WhatsApp&quot;</span> — sale un enlace
+          &quot;¿Primera vez? Mira cómo conectar tu número&quot; que abre este video. Solo uno a la vez: al marcar este se quita del anterior.
         </span>
       </label>
       <p className="text-[11px] text-muted">
@@ -143,6 +151,11 @@ export function FilaTutorial({ t, cursos = [] }: { t: TutorialAdmin; cursos?: Cu
           {t.en_bienvenida && (
             <span className="ml-2 rounded-full border border-primary/50 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
               En bienvenida
+            </span>
+          )}
+          {t.para_conectar && (
+            <span className="ml-2 rounded-full border border-primary/50 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+              Junto a Conectar WhatsApp
             </span>
           )}
         </p>

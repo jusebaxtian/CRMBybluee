@@ -9,7 +9,7 @@ export default async function AdminTutorialesPage() {
   const [{ data: tutoriales }, { data: cursos }, { count: pendientes }] = await Promise.all([
     supabase
       .from("tutoriales")
-      .select("id, titulo, descripcion, url, modulo, duracion, orden, activo, curso_id, en_bienvenida")
+      .select("id, titulo, descripcion, url, modulo, duracion, orden, activo, curso_id, en_bienvenida, para_conectar")
       .order("orden")
       .order("created_at"),
     supabase
