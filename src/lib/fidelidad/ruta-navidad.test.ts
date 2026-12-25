@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ETAPAS, cuerpoRenderizado, parametrosDe, sumarDias } from "./etapas";
 import { RUTA_NAVIDAD, etapasDeNavidad, type CuentaDeNavidad } from "./ruta-navidad";
 import { soloLoEncendido, type Decision } from "./envio";
-import { pasosDe } from "./primeros-pasos";
+import { pasosDe, siguientePaso, type Avance } from "./primeros-pasos";
 
 const cuenta = (extra: Partial<CuentaDeNavidad> = {}): CuentaDeNavidad => ({
   estado: "active",
@@ -39,7 +39,7 @@ describe("ruta de Navidad", () => {
   it("cuenta que conecta y atiende", () => {
     expect(calendario(cuenta({ tieneLinea: true, chats: 40 }))).toEqual([
       "2026-12-26 nav_inicio",
-      "2027-01-02 onb_agente_ia",
+      "2027-01-02 nav_automatiza",
       "2027-01-07 onb_vender",
       "2027-01-11 onb_como_vas",
       "2027-01-14 nav_resultado",
@@ -84,9 +84,17 @@ describe("con el plan general apagado", () => {
   });
 });
 
+const base: Avance = { lineas: 1, ia_activa: false, automatizaciones: 0, chats: 3, respuestas: 0, campanas: 0 };
+
 describe("primeros pasos", () => {
+  it("automatizar vale con la IA o con una automatización, y es opcional", () => {
+    const hecho = (a: Partial<Avance>) => pasosDe({ ...base, ...a }, true).find((p) => p.clave === "automatizar")!.hecho;
+    expect([hecho({}), hecho({ ia_activa: true }), hecho({ automatizaciones: 1 })]).toEqual([false, true, true]);
+    expect(siguientePaso(pasosDe(base, true))?.clave).toBe("responder");
+    expect(siguientePaso(pasosDe({ ...base, respuestas: 1, campanas: 1 }, true))).toBeUndefined();
+  });
   it("se marcan con lo que ya hizo la cuenta", () => {
-    const hechos = pasosDe({ lineas: 1, ia_activa: false, chats: 3, respuestas: 2, campanas: 0 }, true).filter((p) => p.hecho).map((p) => p.clave);
+    const hechos = pasosDe({ ...base, respuestas: 2 }, true).filter((p) => p.hecho).map((p) => p.clave);
     expect(hechos).toEqual(["video", "conectar", "responder"]);
   });
 });

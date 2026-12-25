@@ -4,19 +4,25 @@ import Link from "next/link";
 import { useState } from "react";
 import { Check, LifeBuoy, Play } from "lucide-react";
 import { marcarVideoVisto } from "@/app/actions/primeros-pasos";
-import type { ClavePaso, Paso } from "@/lib/fidelidad/primeros-pasos";
+import { siguientePaso, type ClavePaso, type Paso } from "@/lib/fidelidad/primeros-pasos";
 
 export type VideoDeInicio = { titulo: string; duracion: string | null; url: string; reproductor: string | null; miniatura: string | null };
 
-const ACCION: Record<Exclude<ClavePaso, "video">, { texto: string; href: string }> = {
-  conectar: { texto: "Conectar", href: "/dashboard?conectar=1" },
-  ia: { texto: "Activar", href: "/dashboard/settings?tab=ai" },
-  responder: { texto: "Ir a mis chats", href: "/dashboard/inbox" },
-  campana: { texto: "Crear campaña", href: "/dashboard/campaigns" },
+const ACCION: Record<Exclude<ClavePaso, "video">, { texto: string; href: string }[]> = {
+  conectar: [{ texto: "Conectar", href: "/dashboard?conectar=1" }],
+  automatizar: [
+    { texto: "Agente de IA", href: "/dashboard/settings?tab=ai" },
+    { texto: "Automatizaciones", href: "/dashboard/automations" },
+  ],
+  responder: [{ texto: "Ir a mis chats", href: "/dashboard/inbox" }],
+  campana: [{ texto: "Crear campaña", href: "/dashboard/campaigns" }],
 };
 
 const BOTON =
   "shrink-0 rounded-[9px] bg-dash-green px-3 py-1.5 font-dash-ui text-[12px] font-bold text-dash-on-green transition-colors hover:bg-[var(--primary-hover)]";
+
+const BOTON_OPCIONAL =
+  "rounded-[9px] border border-dash-green-28 px-2.5 py-1 font-dash-ui text-[12px] font-bold text-dash-green-text transition-colors hover:bg-dash-green-13";
 
 /** Ruta corta del mes de regalo: el video a la izquierda, los cinco pasos a la derecha. */
 export function PrimerosPasos({
@@ -36,7 +42,8 @@ export function PrimerosPasos({
   const [visto, setVisto] = useState(false);
   const lista = pasos.map((p) => (p.clave === "video" && visto ? { ...p, hecho: true } : p));
   const hechos = lista.filter((p) => p.hecho).length;
-  const siguiente = lista.find((p) => !p.hecho)?.clave;
+  const siguiente = siguientePaso(lista)?.clave;
+  const conectado = lista.some((p) => p.clave === "conectar" && p.hecho);
 
   function verVideo() {
     setVisto(true);
@@ -50,7 +57,7 @@ export function PrimerosPasos({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
           <h2 className="font-dash-display text-[18px] font-bold tracking-[-.3px] text-dash-text">
-            {hechos === lista.length ? "¡Completaste tus primeros pasos!" : "Tus primeros pasos"}
+            {hechos === lista.length ? "¡Completaste tus primeros pasos!" : siguiente ? "Tus primeros pasos" : "¡Ya hiciste lo principal!"}
           </h2>
           <p className="mt-0.5 font-dash-ui text-[12.5px] text-dash-text-2">Tu mes de regalo va hasta el {fin}.</p>
         </div>
@@ -118,6 +125,17 @@ export function PrimerosPasos({
                 <span className={`min-w-0 flex-1 font-dash-ui text-[13.5px] font-semibold ${p.hecho ? "text-dash-text-3" : "text-dash-text"}`}>
                   {p.titulo}
                   {p.hecho && <span className="sr-only"> (listo)</span>}
+                  {p.opcional && !p.hecho && <span className="ml-1.5 text-[11.5px] font-medium text-dash-text-3">Opcional</span>}
+                  {/* Sin linea conectada no serviria de nada: los botones salen despues. */}
+                  {p.opcional && !p.hecho && conectado && p.clave !== "video" && (
+                    <span className="mt-1.5 flex flex-wrap gap-2">
+                      {ACCION[p.clave].map((a) => (
+                        <Link key={a.href} href={a.href} className={BOTON_OPCIONAL}>
+                          {a.texto}
+                        </Link>
+                      ))}
+                    </span>
+                  )}
                 </span>
                 {p.clave === siguiente &&
                   (p.clave === "video" ? (
@@ -125,8 +143,8 @@ export function PrimerosPasos({
                       Ver video
                     </button>
                   ) : (
-                    <Link href={ACCION[p.clave].href} className={BOTON}>
-                      {ACCION[p.clave].texto}
+                    <Link href={ACCION[p.clave][0].href} className={BOTON}>
+                      {ACCION[p.clave][0].texto}
                     </Link>
                   ))}
               </li>

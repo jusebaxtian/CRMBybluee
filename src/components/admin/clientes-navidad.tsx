@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { fechaLarga } from "@/lib/fidelidad/etapas";
-import type { Paso } from "@/lib/fidelidad/primeros-pasos";
+import { siguientePaso, type Paso } from "@/lib/fidelidad/primeros-pasos";
 
 export type FilaNavidad = { id: string; nombre: string; vencimiento: string; pasos: Paso[]; chats: number; conversacionId: string | null };
 
@@ -18,7 +18,7 @@ export function ClientesNavidad({ filas }: { filas: FilaNavidad[] }) {
       ) : (
         <ul className="flex flex-col divide-y divide-border text-sm">
           {filas.map((f) => {
-            const falta = f.pasos.find((p) => !p.hecho);
+            const falta = siguientePaso(f.pasos);
             return (
               <li key={f.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
                 <div className="min-w-[180px] flex-1">
@@ -26,7 +26,7 @@ export function ClientesNavidad({ filas }: { filas: FilaNavidad[] }) {
                     {f.nombre}
                   </Link>
                   <p className="text-xs text-muted">
-                    {falta ? `Le falta: ${falta.titulo.toLowerCase()}` : "Completó todos los pasos"}
+                    {falta ? `Le falta: ${falta.titulo.toLowerCase()}` : f.pasos.every((p) => p.hecho) ? "Completó todos los pasos" : "Hizo lo principal; no ha activado IA ni automatizaciones"}
                     {f.chats > 0 ? ` · ${f.chats} ${f.chats === 1 ? "chat" : "chats"}` : ""} · hasta el {fechaLarga(f.vencimiento)}
                   </p>
                 </div>
@@ -34,7 +34,7 @@ export function ClientesNavidad({ filas }: { filas: FilaNavidad[] }) {
                   {f.pasos.map((p, i) => (
                     <span
                       key={p.clave}
-                      title={`${p.titulo}: ${p.hecho ? "listo" : "pendiente"}`}
+                      title={`${p.titulo}: ${p.hecho ? "listo" : p.opcional ? "opcional" : "pendiente"}`}
                       className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
                         p.hecho ? "bg-success/20 text-success" : "bg-border text-muted"
                       }`}

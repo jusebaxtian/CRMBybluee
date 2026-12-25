@@ -19,6 +19,7 @@ export const MINIMO_DE_CHATS_PARA_RESULTADO = 3;
 
 const DASHBOARD = "https://crmbybluee.blue/dashboard";
 const btnVideo: Boton = { type: "URL", text: "Ver el video", url: DASHBOARD };
+const btnEntrar: Boton = { type: "URL", text: "Entrar a mi CRM", url: DASHBOARD };
 
 /** Una etapa del plan general, en otro dia de esta ruta. */
 function delPlan(clave: string, cambios: Partial<Etapa> = {}): Etapa {
@@ -28,6 +29,7 @@ function delPlan(clave: string, cambios: Partial<Etapa> = {}): Etapa {
 }
 
 const ruta = delPlan("onb_ruta");
+const agente = delPlan("onb_agente_ia");
 
 export const RUTA_NAVIDAD: Etapa[] = [
   {
@@ -52,7 +54,29 @@ Mira este video de 4 minutos y, si quieres, conectamos tu WhatsApp juntos en 15 
   },
   delPlan("conectar_2_dias", { dia: 4, titulo: "Navidad · recordatorio para conectar" }),
   delPlan("conectar_7_dias", { titulo: "Navidad · 7 días sin conectar: lo hacemos contigo" }),
-  delPlan("onb_agente_ia", { dia: 9, ancla: "inicio", titulo: "Navidad · tu agente de IA" }),
+  {
+    clave: "nav_automatiza",
+    plantilla: "navidad_automatiza",
+    titulo: "Navidad · agente de IA o automatizaciones",
+    dia: 9,
+    ancla: "inicio",
+    aplica: "normal",
+    prio: 3,
+    categoria: "MARKETING",
+    soloConLinea: true,
+    videos: ["Agente de IA - API KEY de AI"],
+    ejemplos: ["Carlos (Tienda Angelita)"],
+    cuerpo: `Hola {{1}} 👋 Tu WhatsApp ya está conectado. Ahora puedes dejar que tu CRM responda por ti cuando estás ocupado.
+
+Elige lo que más te sirva:
+
+🤖 Agente de IA: conversa con tus clientes y resuelve sus dudas
+⚡ Automatizaciones: envían la respuesta que tú escribes, sin IA
+
+Es opcional y puedes usar una o las dos. ¿Con cuál quieres que te ayudemos a empezar?`,
+    botones: [{ type: "QUICK_REPLY", text: "Agente de IA" }, { type: "QUICK_REPLY", text: "Automatizaciones" }, btnEntrar],
+    respaldo: { plantilla: agente.plantilla, cuerpo: agente.cuerpo, botones: agente.botones },
+  },
   delPlan("onb_vender", { dia: 14, ancla: "inicio", titulo: "Navidad · importa tu base y lanza tu primera campaña" }),
   delPlan("onb_como_vas", { dia: 18, ancla: "inicio", titulo: "Navidad · ¿cómo vas?" }),
   {
