@@ -68,7 +68,16 @@ export function FidelidadConfigPanel({
             onChange={(e) => cambiar({ activo: e.target.checked })}
             className="h-4 w-4 accent-[var(--color-primary)]"
           />
-          Plan de fidelidad encendido
+          Plan de fidelidad encendido (todos los clientes)
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+          <input
+            type="checkbox"
+            checked={config.navidad}
+            onChange={(e) => cambiar({ navidad: e.target.checked })}
+            className="h-4 w-4 accent-[var(--color-primary)]"
+          />
+          🎄 Regalo de Navidad encendido (solo esas cuentas)
         </label>
       </div>
 
@@ -92,7 +101,7 @@ export function FidelidadConfigPanel({
             <option value="prueba">Prueba: todo llega a mi teléfono</option>
             <option value="real">Real: le llega al cliente</option>
           </select>
-          {config.modo === "real" && config.activo && (
+          {config.modo === "real" && (config.activo || config.navidad) && (
             <p className="mt-1 text-[11px] font-medium text-error">Los mensajes saldrán a tus clientes de verdad.</p>
           )}
         </div>

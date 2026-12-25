@@ -544,6 +544,8 @@ export function parametrosDe(
     hoy: string;
     /** Duracion del demo en dias, para la bienvenida al demo. */
     diasDemo?: number | null;
+    /** Lo que logro en su mes de regalo, para el resultado de Navidad. */
+    resultado?: { chats: number; respuestas: number };
   }
 ): string[] {
   switch (etapa.clave) {
@@ -555,6 +557,13 @@ export function parametrosDe(
     case "vence_2_dias":
     case "demo_termina_manana":
       return [datos.saludo, fechaLarga(datos.vencimiento ?? datos.hoy)];
+    case "nav_resultado":
+      return [
+        datos.saludo,
+        String(datos.resultado?.chats ?? 0),
+        String(datos.resultado?.respuestas ?? 0),
+        fechaLarga(datos.vencimiento ?? datos.hoy),
+      ];
     case "ultimo_aviso_30_dias":
       return [datos.saludo, fechaLarga(sumarDias(datos.hoy, DIAS_PARA_LA_BAJA))];
     default:

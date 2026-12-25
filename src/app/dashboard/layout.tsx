@@ -66,7 +66,7 @@ export default async function DashboardLayout({
   const { data: workspace } = workspaceId
     ? await supabase
         .from("workspaces")
-        .select("name, plan_id, access_disabled, status")
+        .select("name, plan_id, access_disabled, status, promo_registro_id, plans(no_renovable)")
         .eq("id", workspaceId)
         .maybeSingle()
     : { data: null };
@@ -244,6 +244,10 @@ export default async function DashboardLayout({
   const enBienvenida =
     sinConexion && !isImpersonating && (await cookies()).get(COOKIE_EXPLORAR)?.value !== workspaceId;
 
+  // Las cuentas del regalo de Navidad ya tienen el video en "Tus primeros pasos".
+  const enPrimerosPasos =
+    !!workspace?.promo_registro_id && !!(workspace.plans as unknown as { no_renovable: boolean } | null)?.no_renovable;
+
   // Menu lateral encogido: se recuerda en una cookie para pintarlo igual desde el servidor.
   const menuEncogido = (await cookies()).get("menu_encogido")?.value === "1";
 
@@ -266,7 +270,7 @@ export default async function DashboardLayout({
       notifications={notificationsWithRead}
       tutorialesDestacados={tutorialesDestacados ?? []}
       sinConexion={sinConexion}
-      enBienvenida={enBienvenida}
+      enBienvenida={enBienvenida || enPrimerosPasos}
       workspaceId={workspaceId}
       planId={workspace?.plan_id ?? null}
       workspaceStatus={workspace?.status ?? null}

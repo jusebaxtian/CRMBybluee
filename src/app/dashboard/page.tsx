@@ -26,6 +26,9 @@ import {
 import { COOKIE_EXPLORAR, faltaConectar } from "@/lib/whatsapp/sin-conexion";
 import { coexistenciaPermitidaPara } from "@/lib/whatsapp/coexistencia";
 import { cargarReferidos } from "@/lib/referidos/estado";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { cuentasDeNavidad } from "@/lib/fidelidad/primeros-pasos";
+import { PrimerosPasosNavidad } from "@/components/dashboard/primeros-pasos-servidor";
 import { tutorialDeConexion } from "@/lib/tutoriales/conexion";
 
 function leerPeriodo(params: Record<string, string | string[] | undefined>): Periodo {
@@ -80,7 +83,7 @@ export default async function DashboardPage({
   // antes usaba el nombre del usuario y, si no tenia, el correo.
   const workspaceId = await getWorkspaceId(supabase);
   const { data: espacio } = workspaceId
-    ? await supabase.from("workspaces").select("name, plans(max_whatsapp_numbers)").eq("id", workspaceId).maybeSingle()
+    ? await supabase.from("workspaces").select("name, promo_registro_id, plans(max_whatsapp_numbers)").eq("id", workspaceId).maybeSingle()
     : { data: null };
   const nombre = espacio?.name?.trim() ?? "";
   const fecha = new Date().toLocaleDateString("es-CO", {
@@ -130,13 +133,19 @@ export default async function DashboardPage({
     );
   }
 
+  // Mes de regalo de Navidad: ve "Tus primeros pasos" hasta que compre o se le termine.
+  const navidad =
+    workspaceId && espacio?.promo_registro_id && (rol === "owner" || rol === "admin")
+      ? ((await cuentasDeNavidad(createAdminClient(), workspaceId))[0] ?? null)
+      : null;
+
   // Cuenta sin WhatsApp conectado: primero se pregunta cual va a conectar.
   // En modo soporte solo sale si se pide, para no tapar la barra de soporte.
   const sinConexion = await faltaConectar(supabase, workspaceId, rol);
   if (sinConexion && workspaceId) {
     const enSoporte = (await getImpersonatedWorkspaceId()) === workspaceId;
     const explorando = (await cookies()).get(COOKIE_EXPLORAR)?.value === workspaceId;
-    if (params.conectar === "1" || (!explorando && !enSoporte && !locked)) {
+    if (params.conectar === "1" || (!explorando && !enSoporte && !locked && !navidad)) {
       const tutorial = await tutorialDeConexion(supabase);
       return (
         <BienvenidaConectar
@@ -201,7 +210,16 @@ export default async function DashboardPage({
         </div>
       )}
 
-      {lineas === 0 && conexiones}
+      {navidad && (
+        <Bloque nombre="los primeros pasos">
+          <Suspense fallback={<EsqueletoTarjeta alto="min-h-[300px]" />}>
+            <PrimerosPasosNavidad cuenta={navidad} />
+          </Suspense>
+        </Bloque>
+      )}
+
+      {/* Los primeros pasos ya traen el boton de conectar. */}
+      {lineas === 0 && !navidad && conexiones}
 
       {/* Avisos con Estado de cuenta + Referidos al lado, que juntos suman la
           altura del banner. Debajo, las conexiones; en pantallas angostas las

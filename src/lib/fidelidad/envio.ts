@@ -22,6 +22,8 @@ import {
   saludoDe,
   type Etapa,
 } from "@/lib/fidelidad/etapas";
+import { etapasDeNavidad } from "@/lib/fidelidad/ruta-navidad";
+import { cargarAvance, cuentasDeNavidad } from "@/lib/fidelidad/primeros-pasos";
 
 /**
  * Plan de fidelidad: lo que la plataforma le escribe a sus clientes segun el
@@ -58,6 +60,8 @@ const PAUSA_ENTRE_ENVIOS_MS = 20_000;
 
 export type ConfigFidelidad = {
   activo: boolean;
+  /** Ruta de las cuentas del regalo de Navidad: sale aunque `activo` este apagado, y solo a ellas. */
+  navidad: boolean;
   /** "prueba": todo llega al telefono de prueba. "real": llega al cliente. */
   modo: "prueba" | "real";
   telefonoPrueba: string;
@@ -78,6 +82,7 @@ const TODAS = ETAPAS.map((e) => e.clave);
 
 export const CONFIG_POR_DEFECTO: ConfigFidelidad = {
   activo: false,
+  navidad: false,
   modo: "prueba",
   telefonoPrueba: "",
   whatsappAccountId: "",
@@ -112,6 +117,8 @@ export type Decision = {
   /** Fecha de vencimiento (o de inicio, en las etapas que se cuentan desde ahi) a la que pertenece el aviso. */
   periodo: string;
   parametros: string[];
+  /** Es de la ruta de Navidad, no del plan general. */
+  navidad?: boolean;
   /** "enviar", o el motivo por el que se omite. */
   accion: "enviar" | string;
 };
@@ -200,6 +207,9 @@ export async function planificar(
   const usuarios = new Map((lista?.users ?? []).map((u) => [u.id, u]));
   const duenoDe = new Map((duenos ?? []).map((d) => [d.workspace_id as string, d.user_id as string]));
 
+  // Las cuentas en su mes de regalo siguen su propia ruta mientras este encendida.
+  const deNavidad = new Set(config.navidad ? (await cuentasDeNavidad(admin, undefined, ahora)).map((c) => c.id) : []);
+
   // Que le toca a cada espacio hoy. Si coinciden varias etapas, gana la de menor prio.
   const candidatos: Decision[] = [];
   for (const e of espacios ?? []) {
@@ -218,6 +228,30 @@ export async function planificar(
     const esDemo = posiblesDemo.has(e.id) && !pagaron.has(e.id);
     // La duracion sale del enlace, o de la distancia entre el inicio y el fin de la prueba.
     const diasDemo = diasDemoDe.get(e.id) ?? (inicio && vencimiento ? diasDespuesDe(inicio, vencimiento) : null);
+
+    if (deNavidad.has(e.id)) {
+      const avance = await cargarAvance(admin, e.id, e.created_at as string);
+      const suyas = etapasDeNavidad(
+        { estado: e.status, accesoDesactivado: !!e.access_disabled, vencimiento, inicio, tieneLinea: avance.lineas > 0, chats: avance.chats },
+        hoy
+      );
+      for (const etapa of suyas) {
+        const periodo = etapa.ancla === "vencimiento" ? vencimiento : inicio;
+        if (!periodo) continue;
+        candidatos.push({
+          workspaceId: e.id,
+          negocio: e.name,
+          telefono,
+          telefonos,
+          etapa,
+          periodo,
+          parametros: parametrosDe(etapa, { saludo, negocio: e.name, correo, vencimiento, hoy, resultado: avance }),
+          navidad: true,
+          accion: "enviar",
+        });
+      }
+      continue;
+    }
 
     const delDia: { etapa: Etapa; periodo: string | null }[] = [];
 
@@ -387,6 +421,12 @@ export function motivoParaOmitir(
   return null;
 }
 
+/** Con el plan general apagado solo sale la ruta de Navidad; lo demas se queda quieto. */
+export function soloLoEncendido(decisiones: Decision[], config: Pick<ConfigFidelidad, "activo">): Decision[] {
+  if (config.activo) return decisiones;
+  return decisiones.map((d) => (d.accion === "enviar" && !d.navidad ? { ...d, accion: "Plan general apagado" } : d));
+}
+
 /**
  * Frenos que dependen del momento: la calidad de la linea y el tope del dia.
  *
@@ -484,7 +524,7 @@ export async function procesarFidelidad(
 async function correr(ahora: Date, pausaMs: number): Promise<ResumenDeCorrida | null> {
   const admin = createAdminClient();
   const config = await leerConfigFidelidad(admin);
-  if (!config.activo || !config.whatsappAccountId) return null;
+  if ((!config.activo && !config.navidad) || !config.whatsappAccountId) return null;
   if (config.modo === "prueba" && digitos(config.telefonoPrueba).length < 8) return null;
 
   const { data: cuenta } = await admin
@@ -499,6 +539,7 @@ async function correr(ahora: Date, pausaMs: number): Promise<ResumenDeCorrida | 
   const aprobada = consultorDePlantillas(cuenta.waba_id as string, cuenta.access_token as string);
 
   const plan = await planificar(admin, ahora, config);
+  plan.decisiones = soloLoEncendido(plan.decisiones, config);
   // Fuera del horario solo salen las etapas inmediatas; el resto espera a las 9:00.
   if (!dentroDeLaVentana(ahora)) {
     plan.decisiones = plan.decisiones.map((d) =>

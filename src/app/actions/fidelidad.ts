@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformAdmin } from "@/lib/admin";
 import { sendTemplateMessage } from "@/lib/whatsapp/graph";
+import { etapaDeNavidad } from "@/lib/fidelidad/ruta-navidad";
 import { ETAPAS, etapaPorClave, fechaBogota, parametrosDe, saludoDe } from "@/lib/fidelidad/etapas";
 import { leerConfigFidelidad, type ConfigFidelidad } from "@/lib/fidelidad/envio";
 
@@ -16,13 +17,15 @@ export async function guardarConfigFidelidad(entrada: ConfigFidelidad) {
   if (!(await isPlatformAdmin(supabase))) return { error: "No autorizado." };
 
   const telefonoPrueba = entrada.telefonoPrueba.replace(/\D/g, "");
-  if (entrada.activo && !entrada.whatsappAccountId) return { error: "Elige la línea por la que salen los mensajes." };
-  if (entrada.activo && entrada.modo === "prueba" && telefonoPrueba.length < 8) {
+  const encendido = !!entrada.activo || !!entrada.navidad;
+  if (encendido && !entrada.whatsappAccountId) return { error: "Elige la línea por la que salen los mensajes." };
+  if (encendido && entrada.modo === "prueba" && telefonoPrueba.length < 8) {
     return { error: "En modo prueba hace falta tu teléfono, con el código del país." };
   }
   const validas = new Set(ETAPAS.map((e) => e.clave));
   const config: ConfigFidelidad = {
     activo: !!entrada.activo,
+    navidad: !!entrada.navidad,
     modo: entrada.modo === "real" ? "real" : "prueba",
     telefonoPrueba,
     whatsappAccountId: entrada.whatsappAccountId,
@@ -50,7 +53,7 @@ export async function enviarEjemploDeFidelidad(clave: string) {
   const supabase = await createClient();
   if (!(await isPlatformAdmin(supabase))) return { error: "No autorizado." };
 
-  const etapa = etapaPorClave(clave);
+  const etapa = etapaPorClave(clave) ?? etapaDeNavidad(clave);
   if (!etapa) return { error: "Etapa desconocida." };
 
   const admin = createAdminClient();
@@ -73,6 +76,7 @@ export async function enviarEjemploDeFidelidad(clave: string) {
     vencimiento: hoy,
     hoy,
     diasDemo: 2,
+    resultado: { chats: 48, respuestas: 132 },
   });
 
   try {

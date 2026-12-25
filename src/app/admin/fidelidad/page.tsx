@@ -9,7 +9,10 @@ import { TOPE_REFERIDOS } from "@/lib/referidos/estado";
 import { ClientesPorEstadoPanel } from "@/components/admin/clientes-por-estado";
 import { RutasDelPlan } from "@/components/admin/rutas-del-plan";
 import { cargarClientesPorEstado } from "@/lib/fidelidad/clientes-por-estado";
-import { aplicarFrenos, calidadDeLaLinea, leerConfigFidelidad, planificar } from "@/lib/fidelidad/envio";
+import { RUTA_NAVIDAD, etapaDeNavidad } from "@/lib/fidelidad/ruta-navidad";
+import { cargarAvance, cuentasDeNavidad, pasosDe } from "@/lib/fidelidad/primeros-pasos";
+import { ClientesNavidad } from "@/components/admin/clientes-navidad";
+import { aplicarFrenos, calidadDeLaLinea, leerConfigFidelidad, planificar, soloLoEncendido } from "@/lib/fidelidad/envio";
 import {
   DIAS_PARA_LA_BAJA,
   ETAPAS,
@@ -86,15 +89,22 @@ export default async function FidelidadPage() {
         estadoMeta: estadoMeta?.get(e.plantilla) ?? null,
       })),
   }));
-  const rutas = GRUPOS_DE_ETAPAS.map((g) => ({
-    titulo: g.titulo,
-    descripcion: g.descripcion,
-    etapas: g.claves.map((c) => etapaDe.get(c)).filter((e) => !!e),
-  }));
+  const rutas = [
+    ...GRUPOS_DE_ETAPAS.map((g) => ({
+      titulo: g.titulo,
+      descripcion: g.descripcion,
+      etapas: g.claves.map((c) => etapaDe.get(c)).filter((e) => !!e),
+    })),
+    {
+      titulo: "🎄 Regalo de Navidad",
+      descripcion: "Solo las cuentas del mes de regalo, contado desde su registro. Termina el día que vence su mes.",
+      etapas: RUTA_NAVIDAD,
+    },
+  ];
   const espacioDelAdmin = plan.espacioDelAdmin;
   // Misma regla que el envio real: calidad de la linea y tope del dia.
   const calidad = config.whatsappAccountId ? await calidadDeLaLinea(admin, config.whatsappAccountId) : null;
-  const decisiones = aplicarFrenos(plan.decisiones, { calidad, enviadosHoy: plan.enviadosHoy, tope: config.topeDiario });
+  const decisiones = aplicarFrenos(config.navidad ? soloLoEncendido(plan.decisiones, config) : plan.decisiones, { calidad, enviadosHoy: plan.enviadosHoy, tope: config.topeDiario });
   const textoCalidad = calidad === "GREEN" ? "Alta (verde)" : calidad === "YELLOW" ? "Media (amarilla)" : calidad === "RED" ? "Baja (roja)" : "No se pudo consultar";
 
   const { data: registro } = await admin
@@ -181,6 +191,22 @@ export default async function FidelidadPage() {
   // Resumen de arriba: clientes activos, por vencer y vencidos, con su chat y su espacio.
   const grupos = await cargarClientesPorEstado(supabase, admin, espacioPropio, ahora);
 
+  // En que paso va cada cuenta del regalo de Navidad.
+  const chatDeEspacio = new Map([...grupos.activos, ...grupos.porVencer, ...grupos.vencidos].map((c) => [c.workspaceId, c.conversationId]));
+  const cuentasNavidad = await Promise.all(
+    (await cuentasDeNavidad(admin, undefined, ahora)).map(async (c) => {
+      const avance = await cargarAvance(admin, c.id, c.creada);
+      return {
+        id: c.id,
+        nombre: c.nombre,
+        vencimiento: c.vencimiento,
+        pasos: pasosDe(avance, c.videoVisto),
+        chats: avance.chats,
+        conversacionId: chatDeEspacio.get(c.id) ?? null,
+      };
+    })
+  );
+
   const aEnviar = decisiones.filter((d) => d.accion === "enviar");
   const omitidas = decisiones.filter((d) => d.accion !== "enviar");
 
@@ -198,6 +224,9 @@ export default async function FidelidadPage() {
         <p className="mt-2 text-sm">
           Estado:{" "}
           <strong className={config.activo ? "text-success" : "text-muted"}>{config.activo ? "encendido" : "apagado"}</strong>
+          {" · "}
+          regalo de Navidad:{" "}
+          <strong className={config.navidad ? "text-success" : "text-muted"}>{config.navidad ? "encendido" : "apagado"}</strong>
           {" · "}
           modo <strong>{config.modo === "real" ? "real" : "prueba"}</strong>
           {" · "}
@@ -224,6 +253,8 @@ export default async function FidelidadPage() {
         grupos={gruposDeEtapas}
         metaConsultada={!!estadoMeta}
       />
+
+      {(config.navidad || cuentasNavidad.length > 0) && <ClientesNavidad filas={cuentasNavidad} />}
 
       <RutasDelPlan rutas={rutas} apagadas={config.etapasApagadas} estadoMeta={estadoMeta} />
 
@@ -336,7 +367,7 @@ export default async function FidelidadPage() {
             {(registro ?? []).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                 <NombreDeEspacio id={r.workspace_id as string | null} nombre={r.workspace_nombre ?? "—"} />
-                <span className="text-muted">{etapaPorClave(r.etapa)?.titulo ?? r.etapa}</span>
+                <span className="text-muted">{(etapaPorClave(r.etapa) ?? etapaDeNavidad(r.etapa))?.titulo ?? r.etapa}</span>
                 {r.modo === "prueba" && <span className="rounded-full bg-border px-2 py-0.5 text-[11px] text-muted">prueba</span>}
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${ESTILO_ESTADO[r.estado] ?? ""}`}>{r.estado}</span>
                 {r.error && <span className="text-xs text-error">{r.error}</span>}
